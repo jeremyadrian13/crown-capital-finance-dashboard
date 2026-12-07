@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crown Capital — Finance Dashboard</title>
+<meta name="claude:search" content="A multi-tab finance dashboard prototype for a private lending company, built on QuickBooks accounting data. Tabs cover an executive overview, profit and loss, lending economics, cash and liquidity, balance sheet, receivables and payables, expenses, tax and owner distributions, and books health. Dark onyx header, ivory ground, gold and forest charts, serif display figures. Uses sample data as a design spec for the developer build.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a private bank's monthly board pack — calm, exact, owner + controller in one room.
+   IDEA: sibling of the Crown Capital Servicing Dashboard; same chrome, finance data.
+   PICTURE: each tab leads with its headline finding + one main chart drawn at real pixel size.
+   COLOUR/TYPE: Brand Guide 11.17.26 — Crown Gold, Onyx, Ivory, Forest; Cormorant / Inter / Lora italic.
+   LAYOUT: onyx top bar + tab nav, page header with finding, KPI row, card grid; stacks under 900px. */
+:root{color-scheme:light dark;
+  --gold:#C89D69;--gold-deep:light-dark(#8A6638,#D9B98F);--onyx:#111111;--forest:light-dark(#1F3A2E,#5E9A7C);
+  --champagne:light-dark(#E6D5B8,#6B5C44);--stone:#B5AC9C;--slate:light-dark(#4A5568,#B9C0CC);--red:light-dark(#9C3B2E,#E0806F);
+  --bg:light-dark(#F4ECDD,#14120F);--card:light-dark(#FFFFFF,#1D1A16);--cream:light-dark(#FAF6EF,#24201B);
+  --ink:light-dark(#111111,#F4ECDD);--muted:light-dark(#6E675B,#B5AC9C);--line:light-dark(#E3D9C6,#332E27);--line2:light-dark(#EFE8DA,#2A2621);
+  --c1:light-dark(#111111,#F4ECDD);--c2:#C89D69;--c3:light-dark(#1F3A2E,#5E9A7C);--c4:light-dark(#4A5568,#8E9AAE);--c5:light-dark(#E6D5B8,#6B5C44);--c6:#B5AC9C;
+  --serif:"Cormorant Garamond","Times New Roman",serif;--sans:Inter,Montserrat,system-ui,sans-serif;--ital:Lora,Georgia,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+.top{background:#111;color:#F4ECDD;padding:12px max(3vw,16px);display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}.brand svg{width:34px;height:34px}
+.wm{font:600 21px/1 var(--serif);letter-spacing:.16em;text-transform:uppercase}.wm small{display:block;font:400 9px var(--sans);letter-spacing:.3em;color:#B5AC9C;margin-top:4px}
+.meta{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:11px;color:#B5AC9C}
+.pill{border:1px solid rgba(230,213,184,.3);padding:5px 11px;border-radius:99px;color:#E6D5B8;white-space:nowrap}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#5E9A7C;margin-right:6px}
+nav{background:#111;border-top:1px solid #2a2620;display:flex;overflow-x:auto;padding:0 max(3vw,16px);scrollbar-width:none}
+nav a{flex:none;color:rgba(244,236,221,.62);text-decoration:none;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:500;padding:14px 14px 12px;border-bottom:2px solid transparent;min-height:44px}
+nav a:hover{color:#F4ECDD}nav a.on{color:var(--gold);border-color:var(--gold)}nav a:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.sample{background:var(--cream);border-bottom:1px solid var(--line);padding:8px max(3vw,16px);font:italic 13px var(--ital);color:var(--muted)}
+main{max-width:1600px;margin:0 auto;padding:0 max(3vw,16px) 64px}
+.tab{display:none}.tab.on{display:block}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:30px 0 20px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.crumb{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:10px}
+h1{font:500 clamp(30px,3.6vw,44px)/1.05 var(--serif);margin:0;text-wrap:balance;max-width:28ch}
+.cap{font:italic 15px/1.5 var(--ital);color:var(--slate);margin-top:10px;max-width:70ch}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;background:var(--card);overflow:hidden}
+.seg button{border:0;background:none;padding:0 14px;min-height:38px;font:500 12px var(--sans);color:var(--slate);cursor:pointer;letter-spacing:.04em}
+.seg button+button{border-left:1px solid var(--line)}.seg button.on{background:var(--onyx);color:#F4ECDD}
+:root[data-theme=dark] .seg button.on{background:var(--gold);color:#111}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .seg button.on{background:var(--gold);color:#111}}
+.grid{display:grid;gap:18px;margin-bottom:18px}
+.k6{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}
+.g2{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}.g2e{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1000px){.g2,.g2e,.g3{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line2);border-radius:4px;padding:20px 22px;box-shadow:0 1px 2px rgba(17,17,17,.04)}
+.ct{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.ct h2{font:600 11px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--slate);margin:0}
+.ct .m{font-size:11px;color:var(--muted)}
+.src{font-size:11px;color:var(--muted);margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+.src code{font-size:10.5px;background:var(--cream);padding:1px 5px;border-radius:3px}
+.kpi .l{font-size:12px;color:var(--slate);letter-spacing:.03em}
+.kpi .v{font:500 clamp(30px,2.6vw,38px)/1.1 var(--serif);margin-top:6px;white-space:nowrap}
+.kpi .d{font-size:11.5px;color:var(--muted);margin-top:6px}
+.up{color:var(--forest);font-weight:600}.dn{color:var(--red);font-weight:600}
+.kpi svg{display:block;width:100%;height:30px;margin-top:10px}
+.fig{position:relative;min-height:280px}.fig.s{min-height:220px}.fig.t{min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:11px var(--sans);fill:var(--muted)}
+.lg{display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;color:var(--slate);margin-top:10px}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.lg i.ln{height:3px;border-radius:0;vertical-align:3px}
+.rows{display:flex;flex-direction:column;gap:11px}
+.hr{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) auto;gap:12px;align-items:center;font-size:13px}
+.hr .bar{height:8px;background:var(--line2);border-radius:2px;overflow:hidden;position:relative}.hr .bar span{display:block;height:100%;background:var(--c1)}
+.hr .bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--gold-deep)}
+.hr .a{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.hr .s{display:block;font-size:11px;color:var(--muted)}
+.al{display:grid;grid-template-columns:10px minmax(0,1fr);gap:12px;padding:11px 0;border-top:1px solid var(--line2);font-size:13px}.al:first-child{border-top:0;padding-top:0}
+.al i{width:10px;height:10px;border-radius:50%;margin-top:4px}.al .s{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.al .r{background:var(--red)}.al .a{background:var(--gold)}.al .g{background:var(--forest)}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th{font:600 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr.h td{font:600 10.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--gold-deep);padding-top:16px;border-bottom:0}
+tr.t td{font-weight:700;border-top:1px solid var(--line);background:var(--cream)}
+tr.gt td{font-weight:700;background:var(--onyx);color:#F4ECDD;border:0}
+:root[data-theme=dark] tr.gt td{background:#2A2620}
+td.i{padding-left:24px}td.w{white-space:normal}
+.scroll{overflow-x:auto}
+.pnl td:first-child,.pnl th:first-child{position:sticky;left:0;background:var(--card);z-index:1}.pnl tr.t td:first-child{background:var(--cream)}.pnl tr.gt td:first-child{background:var(--onyx)}:root[data-theme=dark] .pnl tr.gt td:first-child{background:#2A2620}
+.chip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:600;letter-spacing:.04em}
+.chip.ok{background:color-mix(in srgb,var(--forest) 14%,transparent);color:var(--forest)}.chip.wn{background:color-mix(in srgb,var(--gold) 22%,transparent);color:var(--gold-deep)}.chip.bd{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.meter{height:12px;background:var(--line2);border-radius:2px;overflow:hidden;margin:10px 0 6px}.meter span{display:block;height:100%;background:linear-gradient(90deg,var(--gold-deep),var(--gold))}
+.big{font:500 34px/1 var(--serif)}
+.note{font:italic 13px/1.5 var(--ital);color:var(--slate)}
+label.in{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--slate)}
+label.in input{width:84px;font:16px var(--sans);padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);min-height:40px}
+#tip{position:fixed;pointer-events:none;background:#111;color:#F4ECDD;font-size:12px;padding:8px 10px;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;z-index:9;white-space:nowrap;line-height:1.5}
+#tip b{color:var(--gold);font-weight:600}
+footer{max-width:1600px;margin:0 auto;padding:20px max(3vw,16px) 40px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+@media(max-width:600px){.hr{grid-template-columns:minmax(0,1fr) auto}.hr .bar{grid-column:1/-1;grid-row:2}.meta{margin-left:0}.card{padding:16px}
+ table{font-size:12px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line2)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--muted);font-size:11px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.tab.on{animation:fi .25s ease}@keyframes fi{from{opacity:0;transform:translateY(4px)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="39" height="39" stroke="#C89D69" stroke-width=".6"/><path d="M8 26 L8 18 L13 22 L16 14 L20 22 L24 14 L27 22 L32 18 L32 26 Z" fill="#C89D69"/><rect x="8" y="27.5" width="24" height="2.2" fill="#C89D69"/><circle cx="13" cy="17" r="1" fill="#C89D69"/><circle cx="20" cy="13" r="1" fill="#C89D69"/><circle cx="27" cy="17" r="1" fill="#C89D69"/></svg>
+    <div class="wm">Crown Capital<small>Resources · Finance</small></div>
+  </div>
+  <div class="meta">
+    <span class="pill">Entity · Consolidated</span>
+    <span class="pill">Accrual basis</span>
+    <span><span class="dot"></span>Synced from QuickBooks · Dec 7, 2026 6:00 AM</span>
+  </div>
+</header>
+<nav id="nav" aria-label="Dashboard tabs"></nav>
+<div class="sample">Sample data for design review: every figure below is illustrative until the QuickBooks connection is live. Books closed through November 30, 2026.</div>
+<main id="main"></main>
+<footer>Crown Capital Resources · Finance Dashboard prototype v1 · Data source: QuickBooks Online Accounting API (read-only) · Each card notes the QuickBooks report or query that feeds it.</footer>
+<div id="tip" role="tooltip"></div>
+<script>
+{
+/* ================= SAMPLE DATA (replace with QuickBooks sync) ================= */
+let seed=20261207;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;const nz=a=>1+(rnd()-.5)*2*a;
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const D=[];let prev=null;
+for(let k=0;k<25;k++){
+  const dt=new Date(2024,10+k,1),y=dt.getFullYear(),mo=dt.getMonth(),t=k/24,y26=y>=2026;
+  const bookEnd=31.2e6+9.6e6*t+(k>0&&k<24?(rnd()-.5)*5e5:0),bookAvg=prev?(prev.bookEnd+bookEnd)/2:bookEnd;
+  const r={y,mo,label:MN[mo]+' '+String(y).slice(2),bookEnd,bookAvg};
+  r.yield=.1145+.003*t+(rnd()-.5)*.002;r.orig=(2.3e6+1.3e6*rnd())*(1+t*.25);r.loc=1.8e6+1.2e6*rnd();
+  r.inc={interest:bookAvg*r.yield/12,points:r.orig*.02,ext:bookAvg*.0011*nz(.4),late:bookAvg*.00018*nz(.7),doc:r.orig/25e4*395*nz(.15)};
+  r.cof={investor:bookAvg*.85*(y26?.091:.0925)/12,loc:(prev?(prev.loc+r.loc)/2:r.loc)*.0875/12,broker:r.orig*.005*nz(.2)};
+  r.opx={payroll:(y26?57800:49500)+(mo===11?22000:0),legal:(y===2026&&mo===10)?14800:7000*nz(.3),software:3800+k*35,marketing:5200*nz(.35),rent:y26?4750:4500,
+    insurance:2850,servicing:3500*bookAvg/35e6*nz(.3),travel:1800*nz(.5),bank:950*nz(.25),other:1200*nz(.5)};
+  r.other=5200*nz(.3);r.rev=sum(r.inc);r.cofT=sum(r.cof);r.gp=r.rev-r.cofT;r.opex=sum(r.opx);r.noi=r.gp-r.opex;r.ni=r.noi+r.other;
+  r.dist=35000+(mo===3?45000:0);r.equity=(prev?prev.equity:4.55e6)+r.ni-r.dist;
+  r.inv=bookEnd*.85;r.intRec=bookEnd*.0042*nz(.1);r.accrued=r.cof.investor*.95;r.ap=38000*nz(.3);r.otherA=85000;
+  r.cash=r.inv+r.loc+r.accrued+r.ap+r.equity-bookEnd-r.intRec-r.otherA;
+  if(prev){r.cfo=r.ni+(r.accrued-prev.accrued)+(r.ap-prev.ap)-(r.intRec-prev.intRec);r.funded=-r.orig;r.repaid=r.orig-(bookEnd-prev.bookEnd);
+    r.invNet=r.inv-prev.inv;r.locNet=r.loc-prev.loc;r.cfi=r.funded+r.repaid;r.cff=r.invNet+r.locNet-r.dist;r.cash0=prev.cash}
+  r.yld=r.inc.interest*12/bookAvg;r.cofR=(r.cof.investor+r.cof.loc)*12/(bookAvg*.85+r.loc);
+  D.push(r);prev=r}
+D.shift();
+const L=D.length-1,IDX=[...D.keys()];
+const range=(a,b)=>IDX.slice(a,b+1);
+const P={MTD:[L],QTD:[L-1,L],YTD:range(13,L),TTM:range(L-11,L)};
+const PL={MTD:'November',QTD:'Q4 to date',YTD:'2026 YTD',TTM:'Trailing 12 months'};
+const agg=(ix,f)=>ix.reduce((a,i)=>a+f(D[i]),0);const py=ix=>ix.map(i=>i-12);
+const BUD={rev:[470,474,478,482,486,490,494,498,502,506,510].map(v=>v*1e3),ni:Array(11).fill(124000),opex:Array(11).fill(88000),pts:Array(11).fill(70000)};
+const OPX={payroll:'Payroll & benefits',legal:'Legal & professional',software:'Software & data',marketing:'Marketing',rent:'Rent & office',insurance:'Insurance',servicing:'Servicing & inspections',travel:'Travel & meals',bank:'Bank & wire fees',other:'Other operating'};
+const INC={interest:'Interest income — loans',points:'Origination points',ext:'Extension fees',late:'Late & default fees',doc:'Processing & doc fees'};
+const COF={investor:'Investor note interest',loc:'Line of credit interest',broker:'Broker commissions'};
+
+/* ================= FORMAT + CHART HELPERS ================= */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const $=s=>document.querySelector(s);
+const m=v=>{const a=Math.abs(v),s=v<0?'−':'';return a>=1e6?s+'$'+(a/1e6).toFixed(a>=1e7?1:2)+'M':a>=1e3?s+'$'+(a/1e3).toFixed(a>=1e5?0:1)+'K':s+'$'+a.toFixed(0)};
+const n0=v=>(v<0?'(':'')+Math.round(Math.abs(v)).toLocaleString('en-US')+(v<0?')':'');
+const pc=(v,d=1)=>(v*100).toFixed(d)+'%';
+const dl=(c,p,inv)=>{if(!p)return'';const x=(c-p)/Math.abs(p),good=inv?x<0:x>=0;return`<span class="${good?'up':'dn'}">${x>=0?'▲':'▼'} ${pc(Math.abs(x))}</span>`};
+const dpt=(c,p,inv)=>{const x=(c-p)*1e4;return`<span class="${(x>=0)!==!!inv?'up':'dn'}">${x>=0?'▲':'▼'} ${Math.abs(x).toFixed(0)} bps</span>`};
+const css=v=>`var(--${v})`;
+function nice(mx){if(mx<=0)return 1;const e=10**Math.floor(Math.log10(mx)),f=mx/e;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e}
+const ro=new ResizeObserver(es=>es.forEach(e=>e.target._d&&e.target._d()));
+function fig(id,fn){const el=document.getElementById(id);if(!el)return;el._d=()=>{const W=el.clientWidth,H=el.clientHeight;if(W>0)el.innerHTML=`<svg width="${W}" height="${H}" role="img">${fn(W,H)}</svg>`};ro.observe(el)}
+function scale(lo,hi){const st=nice((hi-lo)/4)||1;return{lo:Math.floor(lo/st)*st,hi:Math.ceil(hi/st)*st,st}}
+/* combo: bars (grouped or stacked) + lines, optional right axis */
+function combo(W,H,o){
+  const labels=o.labels,n=labels.length,bars=o.bars||[],lines=o.lines||[],R=lines.some(l=>l.r);
+  const pl=W<520?40:58,pr=R?(W<520?36:50):12,pt=12,pb=24,iw=W-pl-pr,ih=H-pt-pb,bw=iw/n;
+  let vals=[0];if(o.stack){labels.forEach((_,i)=>{let p=0,q=0;bars.forEach(b=>{b.v[i]>=0?p+=b.v[i]:q+=b.v[i]});vals.push(p,q)})}else bars.forEach(b=>vals.push(...b.v));
+  lines.filter(l=>!l.r).forEach(l=>vals.push(...l.v));
+  const s=scale(Math.min(...vals),Math.max(...vals)),Y=v=>pt+ih-(v-s.lo)/(s.hi-s.lo)*ih;
+  const rv=lines.filter(l=>l.r).flatMap(l=>l.v),s2=R?scale(Math.min(0,...rv),Math.max(...rv)):null,Y2=v=>pt+ih-(v-s2.lo)/(s2.hi-s2.lo)*ih;
+  const f=o.f||m,f2=o.f2||m;let g='';
+  for(let v=s.lo;v<=s.hi+1e-9;v+=s.st)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line2)" ${Math.abs(v)<1e-9?'stroke="var(--line)"':''}/><text x="${pl-8}" y="${Y(v)+4}" text-anchor="end">${f(v)}</text>`;
+  if(R)for(let v=s2.lo;v<=s2.hi+1e-9;v+=s2.st)g+=`<text x="${W-pr+8}" y="${Y2(v)+4}">${f2(v)}</text>`;
+  if(o.ref!=null)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="var(--red)" stroke-dasharray="4 4"/><text x="${W-pr-4}" y="${Y(o.ref)-6}" text-anchor="end" style="fill:var(--red)">${esc(o.refL||'')}</text>`;
+  const every=Math.ceil(42/bw);
+  labels.forEach((lb,i)=>{const x0=pl+i*bw;
+    if(o.stack){let p=0,q=0;bars.forEach(b=>{const v=b.v[i],a=v>=0?p:q,bb=a+v;v>=0?p=bb:q=bb;g+=`<rect x="${x0+bw*.18}" width="${bw*.64}" y="${Math.min(Y(a),Y(bb))}" height="${Math.abs(Y(a)-Y(bb))}" fill="${b.c}"/>`})}
+    else{const k=bars.length,w=bw*.68/Math.max(k,1);bars.forEach((b,j)=>{const v=b.v[i];g+=`<rect x="${x0+bw*.16+j*w}" width="${w-1}" y="${Math.min(Y(0),Y(v))}" height="${Math.abs(Y(0)-Y(v))}" fill="${(b.cf&&b.cf(v,i))||b.c}"/>`})}
+    if(i%every===0||i===n-1&&n<=13)g+=`<text x="${x0+bw/2}" y="${H-6}" text-anchor="middle">${esc(W<520?lb.split(' ')[0].slice(0,3):lb)}</text>`});
+  lines.forEach(l=>{const yy=l.r?Y2:Y,pts=l.v.map((v,i)=>`${pl+i*bw+bw/2},${yy(v)}`).join(' ');
+    if(l.area)g+=`<polygon points="${pl+bw/2},${yy(s.lo)} ${pts} ${pl+(n-1)*bw+bw/2},${yy(s.lo)}" fill="${l.c}" opacity=".12"/>`;
+    g+=`<polyline points="${pts}" fill="none" stroke="${l.c}" stroke-width="2" ${l.dash?'stroke-dasharray="5 4"':''}/>`;
+    if(n<=24)l.v.forEach((v,i)=>{g+=`<circle cx="${pl+i*bw+bw/2}" cy="${yy(v)}" r="${n>14?2:3}" fill="${l.c}"/>`})});
+  labels.forEach((lb,i)=>{const tip=`<b>${esc(lb)}</b>`+[...bars,...lines].map(x=>`<br>${esc(x.n)}: ${(x.r?f2:(x.ft||f))(x.v[i])}`).join('');
+    g+=`<rect x="${pl+i*bw}" y="${pt}" width="${bw}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/>`});
+  return g}
+function donut(W,H,items,center,sub){const r=Math.min(W,H)/2-6,cx=W/2,cy=H/2,tot=items.reduce((a,b)=>a+b.v,0);let a0=-Math.PI/2,g='';
+  items.forEach(it=>{const a1=a0+it.v/tot*Math.PI*2,lg=a1-a0>Math.PI?1:0,ri=r*.62;
+    const p=(a,rr)=>`${cx+rr*Math.cos(a)},${cy+rr*Math.sin(a)}`;
+    g+=`<path d="M${p(a0,r)} A${r},${r} 0 ${lg} 1 ${p(a1,r)} L${p(a1,ri)} A${ri},${ri} 0 ${lg} 0 ${p(a0,ri)}Z" fill="${it.c}" stroke="var(--card)" stroke-width="1.5" data-tip="${esc(`<b>${esc(it.n)}</b><br>${m(it.v)} · ${pc(it.v/tot)}`)}"/>`;a0=a1});
+  return g+`<text x="${cx}" y="${cy+2}" text-anchor="middle" style="font:500 ${Math.max(18,r*.3)}px var(--serif);fill:var(--ink)">${esc(center)}</text><text x="${cx}" y="${cy+r*.28}" text-anchor="middle">${esc(sub)}</text>`}
+function waterfall(W,H,steps){const pl=W<520?44:58,pr=10,pt=16,pb=40,iw=W-pl-pr,ih=H-pt-pb,n=steps.length,bw=iw/n;let run=0,lv=[0];
+  const bars=steps.map(s=>{let a,b;if(s.t){a=0;b=s.v;run=s.v}else{a=run;b=run+s.v;run=b}lv.push(a,b);return{...s,a,b}});
+  const sc=scale(Math.min(...lv),Math.max(...lv)),Y=v=>pt+ih-(v-sc.lo)/(sc.hi-sc.lo)*ih;let g='';
+  for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line2)"/><text x="${pl-8}" y="${Y(v)+4}" text-anchor="end">${m(v)}</text>`;
+  bars.forEach((b,i)=>{const x=pl+i*bw+bw*.15,c=b.t?css('c1'):b.v>=0?css('c3'):css('red');
+    g+=`<rect x="${x}" width="${bw*.7}" y="${Math.min(Y(b.a),Y(b.b))}" height="${Math.max(1,Math.abs(Y(b.a)-Y(b.b)))}" fill="${c}" data-tip="${esc(`<b>${esc(b.n)}</b><br>${m(b.v)}`)}"/>`;
+    if(bw>46)g+=`<text x="${x+bw*.35}" y="${Math.min(Y(b.a),Y(b.b))-5}" text-anchor="middle" style="fill:var(--ink);font-weight:600">${m(b.v)}</text>`;
+    const words=b.n.split(' ');g+=`<text x="${pl+i*bw+bw/2}" y="${H-24}" text-anchor="middle">${esc(W<640?words[0]:words.slice(0,2).join(' '))}</text>`;
+    if(W>=640&&words.length>2)g+=`<text x="${pl+i*bw+bw/2}" y="${H-10}" text-anchor="middle">${esc(words.slice(2).join(' '))}</text>`});
+  return g}
+const spark=(v,c='var(--gold)')=>{const mn=Math.min(...v),mx=Math.max(...v),pts=v.map((x,i)=>`${i/(v.length-1)*100},${28-(x-mn)/((mx-mn)||1)*26}`).join(' ');return`<svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`};
+const card=(t,meta,body,src)=>`<div class="card"><div class="ct"><h2>${t}</h2>${meta?`<span class="m">${meta}</span>`:''}</div>${body}${src?`<div class="src">QuickBooks source: ${src}</div>`:''}</div>`;
+const kpi=(l,v,d,sp)=>`<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div>${sp?spark(sp):''}</div>`;
+const lg=items=>`<div class="lg">${items.map(([n,c,ln])=>`<span><i class="${ln?'ln':''}" style="background:${c}"></i>${n}</span>`).join('')}</div>`;
+const hd=(crumb,title,cap,ctl='')=>`<div class="hd"><div><div class="crumb">${crumb}</div><h1>${title}</h1><div class="cap">${cap}</div></div>${ctl}</div>`;
+const LB=D.map(r=>r.label),last12=range(L-11,L),L12=last12.map(i=>D[i].label);
+const C=['c1','c2','c3','c4','c5','c6'].map(css);
+const ser=(ix,f)=>ix.map(i=>f(D[i]));
+const cur=D[L],pr=D[L-1],pyr=D[L-12];
+
+/* ================= TABS ================= */
+const TABS=[['overview','Overview'],['pnl','Profit & Loss'],['lending','Lending Economics'],['cash','Cash & Liquidity'],['balance','Balance Sheet'],['arap','Receivables & Payables'],['expenses','Expenses'],['tax','Tax & Owners'],['health','Books Health']];
+$('#nav').innerHTML=TABS.map(([id,n])=>`<a href="#${id}" data-t="${id}">${n}</a>`).join('');
+$('#main').innerHTML=TABS.map(([id])=>`<section class="tab" id="t-${id}"></section>`).join('');
+const T=id=>document.getElementById('t-'+id);
+
+/* ---------- OVERVIEW ---------- */
+let per='MTD';
+function spread(ix){const y=agg(ix,r=>r.inc.interest)/agg(ix,r=>r.bookAvg)*12,c=agg(ix,r=>r.cof.investor+r.cof.loc)/agg(ix,r=>r.bookAvg*.85+r.loc)*12;return{y,c,s:y-c}}
+const runway=cur.cash/((D[L].opex+D[L-1].opex+D[L-2].opex)/3);
+function alerts(){const out=[];
+  Object.keys(OPX).forEach(k=>{const a=(D[L-1].opx[k]+D[L-2].opx[k]+D[L-3].opx[k])/3,v=cur.opx[k];if(v>a*1.25&&v-a>1000)out.push(['r',`${OPX[k]} ran ${pc(v/a-1,0)} above its 3-month average`,`${m(v)} in November vs ${m(a)} average — review the vendor detail on the Expenses tab.`])});
+  out.push(['r','$18.4K of receivables are more than 60 days old','Three borrower invoices; see Receivables & Payables.']);
+  out.push(['a','$4,212 sitting in Ask My Accountant','11 transactions need a category before November is final.']);
+  out.push(['a','Operating and money market accounts reconciled only through October 31','Bank statements for November are available; reconcile before reporting to investors.']);
+  out.push(['a',`Line of credit ${pc(cur.loc/4e6,0)} drawn`,`${m(4e6-cur.loc)} of $4.00M available.`]);
+  out.push(['g','Q4 estimated tax payment due January 15, 2027','Reserve on the Tax & Owners tab is funded at the current blended rate.']);return out}
+function renderOverview(){
+  const ix=P[per],pix=py(ix),rev=agg(ix,r=>r.rev),prev=agg(pix,r=>r.rev),ni=agg(ix,r=>r.ni),pni=agg(pix,r=>r.ni),sp=spread(ix),psp=spread(pix);
+  const ttl=`November net income of ${m(cur.ni)}, ${cur.ni>=pr.ni?'up':'down'} ${pc(Math.abs(cur.ni/pr.ni-1),0)} on October`;
+  T('overview').innerHTML=hd('Finance · Executive overview',ttl,(()=>{const dk=Object.keys(INC).sort((a,b)=>Math.abs(cur.inc[b]-pr.inc[b])-Math.abs(cur.inc[a]-pr.inc[a]))[0],dc=(cur.cofT+cur.opex)-(pr.cofT+pr.opex),ok=Object.keys(OPX).sort((a,b)=>(cur.opx[b]-pr.opx[b])-(cur.opx[a]-pr.opx[a]))[0];return`Revenue of ${m(cur.rev)} was ${cur.rev>=pr.rev?'up':'down'} ${m(Math.abs(cur.rev-pr.rev))} from October, mostly ${INC[dk].toLowerCase()} (${m(cur.inc[dk]-pr.inc[dk])}). Costs ${dc>=0?'rose':'fell'} ${m(Math.abs(dc))}; the biggest increase was ${OPX[ok].toLowerCase()}. Net interest spread held at ${pc(spread([L]).s,2)} on a ${m(cur.bookEnd)} book.`})(),
+    `<div class="seg" role="group" aria-label="Period">${Object.keys(P).map(k=>`<button data-p="${k}" class="${k===per?'on':''}">${k}</button>`).join('')}</div>`)+
+  `<div class="grid k6">${kpi('Revenue · '+PL[per],m(rev),`${dl(rev,prev)} vs same period last year`,ser(last12,r=>r.rev))+
+    kpi('Net income · '+PL[per],m(ni),`${dl(ni,pni)} vs same period last year`,ser(last12,r=>r.ni))+
+    kpi('Net margin',pc(ni/rev),`${dpt(ni/rev,pni/prev)} vs last year`,ser(last12,r=>r.ni/r.rev))+
+    kpi('Net interest spread',pc(sp.s,2),`Yield ${pc(sp.y,2)} − cost of funds ${pc(sp.c,2)} · ${dpt(sp.s,psp.s)}`,ser(last12,r=>r.yld-r.cofR))+
+    kpi('Cash on hand · Nov 30',m(cur.cash),`${dl(cur.cash,pr.cash)} vs Oct 31`,ser(last12,r=>r.cash))+
+    kpi('Operating runway',runway.toFixed(1)+' mo',`Cash ÷ 3-month average operating expense`,null)}</div>
+  <div class="grid g2">${card('Revenue, total cost and net income','24 months',`<div class="fig" id="f-ov1"></div>`+lg([['Revenue',C[0]],['Cost of funds + operating expense',C[4]],['Net income (right axis)',C[2],1]]),'<code>ProfitAndLoss</code> summarize_column_by=Month')+
+    card('Revenue mix',PL[per],`<div class="fig s" id="f-ov2"></div>`+lg(Object.keys(INC).map((k,i)=>[INC[k].replace(' — loans',''),C[[0,1,2,3,5][i]]])),'<code>ProfitAndLoss</code> income accounts, mapped')}</div>
+  <div class="grid g2e">${card('Needs attention','auto-flagged',alerts().map(([c,a,b])=>`<div class="al"><i class="${c}"></i><div>${a}<span class="s">${b}</span></div></div>`).join(''),'rules engine over synced reports')+
+    card('2026 budget vs actual','Jan–Nov · marker = budget',`<div class="rows">${[['Revenue',agg(P.YTD,r=>r.rev),BUD.rev],['Net income',agg(P.YTD,r=>r.ni),BUD.ni],['Operating expense',agg(P.YTD,r=>r.opex),BUD.opex,1],['Origination points',agg(P.YTD,r=>r.inc.points),BUD.pts]].map(([n,a,b,inv])=>{const bs=b.reduce((x,y)=>x+y,0),mx=Math.max(a,bs)*1.1,v=a/bs-1,good=inv?v<=0:v>=0;
+      return`<div class="hr"><div>${n}<span class="s">Budget ${m(bs)}</span></div><div class="bar"><span style="width:${a/mx*100}%;background:${good?css('c3'):css('gold')}"></span><b style="left:${bs/mx*100}%"></b></div><div class="a">${m(a)} <span class="${good?'up':'dn'}">${v>=0?'+':''}${pc(v)}</span></div></div>`}).join('')}</div>`,'<code>Budget</code> entity or <code>BudgetVsActuals</code> report')}</div>`;
+  fig('f-ov1',(W,H)=>combo(W,H,{labels:LB,bars:[{n:'Revenue',v:ser(IDX,r=>r.rev),c:C[0]},{n:'Total costs',v:ser(IDX,r=>r.cofT+r.opex),c:C[4]}],lines:[{n:'Net income',v:ser(IDX,r=>r.ni),c:C[2],r:1}]}));
+  fig('f-ov2',(W,H)=>donut(W,H,Object.keys(INC).map((k,i)=>({n:INC[k],v:agg(ix,r=>r.inc[k]),c:C[[0,1,2,3,5][i]]})),m(rev),'revenue'));
+  T('overview').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{per=b.dataset.p;renderOverview()})}
+
+/* ---------- P&L ---------- */
+let pmode='$';
+function renderPnl(){
+  const rows=[['h','Revenue'],...Object.keys(INC).map(k=>['',INC[k],r=>r.inc[k]]),['t','Total revenue',r=>r.rev],
+    ['h','Cost of funds & origination'],...Object.keys(COF).map(k=>['',COF[k],r=>r.cof[k]]),['t','Total cost of revenue',r=>r.cofT],['t','Net lending income (gross profit)',r=>r.gp],
+    ['h','Operating expenses'],...Object.keys(OPX).map(k=>['',OPX[k],r=>r.opx[k]]),['t','Total operating expenses',r=>r.opex],['t','Net operating income',r=>r.noi],
+    ['h','Other income'],['','Interest on deposits',r=>r.other],['gt','Net income',r=>r.ni]];
+  const y26=P.YTD,y25=py(y26),COST=new Set([...Object.values(COF),...Object.values(OPX),'Total cost of revenue','Total operating expenses']);
+  const cell=(f,ix)=>{const v=agg(ix,f);return pmode==='$'?n0(v):pc(v/agg(ix,r=>r.rev))};
+  const body=rows.map(([c,n,f])=>c==='h'?`<tr class="h"><td colspan="16">${n}</td></tr>`:`<tr class="${c}"><td class="${c?'':'i'}">${n}</td>${last12.map(i=>`<td>${cell(f,[i])}</td>`).join('')}<td><b>${cell(f,y26)}</b></td><td>${cell(f,y25)}</td><td>${(()=>{const a=agg(y26,f),b=agg(y25,f),cost=COST.has(n);return b?`<span class="${(a>=b)!==cost?'up':'dn'}">${a>=b?'+':''}${pc(a/b-1)}</span>`:''})()}</td></tr>`).join('');
+  const gm=ser(IDX,r=>r.gp/r.rev),nm=ser(IDX,r=>r.ni/r.rev);
+  T('pnl').innerHTML=hd('Finance · Profit & Loss',`Net income is ${dl(agg(P.YTD,r=>r.ni),agg(py(P.YTD),r=>r.ni)).replace(/<[^>]+>/g,'').replace('▲','up').replace('▼','down')} year to date on ${m(agg(P.YTD,r=>r.rev))} of revenue`,'Monthly accrual P&L, mapped from the QuickBooks chart of accounts into lender categories. Cost of funds sits above the line so gross profit reads as net lending income.',
+    `<div class="seg" role="group" aria-label="Units"><button data-m="$" class="${pmode==='$'?'on':''}">Dollars</button><button data-m="%" class="${pmode==='%'?'on':''}">% of revenue</button></div>`)+
+  card('Income statement','Dec 2025 – Nov 2026 · YTD vs prior YTD',`<div class="scroll"><table class="pnl"><thead><tr><th>Account group</th>${L12.map(l=>`<th>${l}</th>`).join('')}<th>YTD 2026</th><th>YTD 2025</th><th>YoY</th></tr></thead><tbody>${body}</tbody></table></div>`,'<code>ProfitAndLoss?summarize_column_by=Month&accounting_method=Accrual</code> + account map')+
+  `<div class="grid g2e" style="margin-top:18px">${card('Revenue by stream','24 months, stacked',`<div class="fig" id="f-p1"></div>`+lg(Object.keys(INC).map((k,i)=>[INC[k].replace(' — loans',''),C[[0,1,2,3,5][i]]])),'<code>ProfitAndLoss</code>')+
+    card('Margins','gross = net lending income ÷ revenue',`<div class="fig" id="f-p2"></div>`+lg([['Gross margin',C[1],1],['Net margin',C[2],1]]),'derived')}</div>`;
+  fig('f-p1',(W,H)=>combo(W,H,{labels:LB,stack:1,bars:Object.keys(INC).map((k,i)=>({n:INC[k],v:ser(IDX,r=>r.inc[k]),c:C[[0,1,2,3,5][i]]}))}));
+  fig('f-p2',(W,H)=>combo(W,H,{labels:LB,lines:[{n:'Gross margin',v:gm,c:C[1]},{n:'Net margin',v:nm,c:C[2],area:1}],f:v=>pc(v,0),ft:v=>pc(v)}));
+  T('pnl').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{pmode=b.dataset.m;renderPnl()})}
+
+/* ---------- LENDING ---------- */
+function renderLending(){
+  const t=spread(P.TTM),tp=spread(py(P.TTM)),fees=agg(P.TTM,r=>r.rev-r.inc.interest),rv=agg(P.TTM,r=>r.rev),orig=agg(P.YTD,r=>r.orig),origP=agg(py(P.YTD),r=>r.orig);
+  const rpm=rv/(agg(P.TTM,r=>r.bookAvg)/12)*1e6;
+  T('lending').innerHTML=hd('Finance · Lending economics',`The book earns ${pc(t.y,2)} and costs ${pc(t.c,2)} to fund: a ${pc(t.s,2)} spread`,'What the loan book actually earns once investor and line-of-credit interest are paid. Loan-level detail (pipeline, defaults, LTV) stays in Lendr; this view is the accounting truth.')+
+  `<div class="grid k6">${kpi('Yield on loan book · TTM',pc(t.y,2),`${dpt(t.y,tp.y)} vs prior TTM`,ser(last12,r=>r.yld))+kpi('Cost of funds · TTM',pc(t.c,2),`Investor notes + LOC · ${dpt(t.c,tp.c,1)}`,ser(last12,r=>r.cofR))+
+  kpi('Net lending income · TTM',m(agg(P.TTM,r=>r.gp)),`${dl(agg(P.TTM,r=>r.gp),agg(py(P.TTM),r=>r.gp))} vs prior TTM`,ser(last12,r=>r.gp))+kpi('Fee income share',pc(fees/rv),'Points, extensions, late & doc fees ÷ revenue',ser(last12,r=>1-r.inc.interest/r.rev))+
+  kpi('Loans funded · 2026 YTD',m(orig),`${dl(orig,origP)} vs 2025 YTD · Notes Receivable debits`,ser(last12,r=>r.orig))+kpi('Revenue per $1M of book',m(rpm),'Annualized TTM revenue ÷ average book',null)}</div>
+  <div class="grid g2e">${card('Yield vs cost of funds','annualized, monthly',`<div class="fig" id="f-l1"></div>`+lg([['Yield on book',C[1],1],['Cost of funds',C[3],1]]),'Interest income ÷ avg <code>Notes Receivable</code> balance; interest expense ÷ avg funding')+
+  card('Interest earned vs interest paid','monthly',`<div class="fig" id="f-l2"></div>`+lg([['Loan interest income',C[0]],['Investor + LOC interest',C[4]],['Net interest income',C[2],1]]),'<code>ProfitAndLoss</code>')}</div>
+  <div class="grid g2e">${card('Fee income','points, extensions, late, doc',`<div class="fig" id="f-l3"></div>`+lg([['Origination points',C[1]],['Extension fees',C[2]],['Late & default',C[3]],['Processing & doc',C[5]]]),'<code>ProfitAndLoss</code> fee income accounts')+
+  card('Loans funded vs repaid','from Notes Receivable activity',`<div class="fig" id="f-l4"></div>`+lg([['Funded',C[0]],['Repaid',C[1]],['Loan book, month end (right axis)',C[2],1]]),'<code>GeneralLedger?account=Notes Receivable</code> or <code>TransactionList</code>')}</div>`;
+  fig('f-l1',(W,H)=>combo(W,H,{labels:LB,lines:[{n:'Yield',v:ser(IDX,r=>r.yld),c:C[1]},{n:'Cost of funds',v:ser(IDX,r=>r.cofR),c:C[3]}],f:v=>pc(v,1),ft:v=>pc(v,2)}));
+  fig('f-l2',(W,H)=>combo(W,H,{labels:LB,bars:[{n:'Interest income',v:ser(IDX,r=>r.inc.interest),c:C[0]},{n:'Interest expense',v:ser(IDX,r=>r.cof.investor+r.cof.loc),c:C[4]}],lines:[{n:'Net interest income',v:ser(IDX,r=>r.inc.interest-r.cof.investor-r.cof.loc),c:C[2]}]}));
+  fig('f-l3',(W,H)=>combo(W,H,{labels:LB,stack:1,bars:[['points',1],['ext',2],['late',3],['doc',5]].map(([k,c])=>({n:INC[k],v:ser(IDX,r=>r.inc[k]),c:C[c]}))}));
+  fig('f-l4',(W,H)=>combo(W,H,{labels:LB,bars:[{n:'Funded',v:ser(IDX,r=>r.orig),c:C[0]},{n:'Repaid',v:ser(IDX,r=>r.repaid),c:C[1]}],lines:[{n:'Loan book',v:ser(IDX,r=>r.bookEnd),c:C[2],r:1}]}))}
+
+/* ---------- CASH ---------- */
+let rate=.32;
+function forecast(){const out=[];let bal=cur.cash*.985;const s=new Date(2026,11,7);
+  for(let w=0;w<13;w++){const d=new Date(s);d.setDate(s.getDate()+w*7);const md=d.getDate(),inflow=cur.inc.interest/4.33*(.9+.2*((w*37)%10)/10)+(w%3===1?1.15e6:0)+(w%4===2?18000:0);
+    const out1=(md<=7?cur.cof.investor:0)+(w%2===0?28900:0)+10500+([1,3,6,9,12].includes(w)?9.5e5:0)+(md<=7?35000:0)+(w===5?62000:0);
+    bal+=inflow-out1;out.push({l:(d.getMonth()+1)+'/'+md,in:inflow,out:-out1,bal})}return out}
+function renderCash(){
+  const acc=[['Operating — Chase ••4417',.44,'Oct 31, 2026','wn'],['Interest reserve ••8820',.31,'Nov 30, 2026','ok'],['Payroll ••1206',.07,'Nov 30, 2026','ok'],['Money market ••5531',.18,'Oct 31, 2026','wn']];
+  const fc=forecast(),minB=Math.min(...fc.map(x=>x.bal));
+  const wf=[{n:'Cash Oct 31',v:pr.cash,t:1},{n:'Net income',v:cur.ni},{n:'Working capital',v:cur.cfo-cur.ni},{n:'Loans funded',v:cur.funded},{n:'Loans repaid',v:cur.repaid},{n:'Investor capital net',v:cur.invNet},{n:'Line of credit net',v:cur.locNet},{n:'Owner distributions',v:-cur.dist},{n:'Cash Nov 30',v:cur.cash,t:1}];
+  T('cash').innerHTML=hd('Finance · Cash & liquidity',`${m(cur.cash)} in the bank and ${m(4e6-cur.loc)} undrawn on the line`,`Thirteen-week view holds above the $750K minimum, with the low point of ${m(minB)} in the week funding three new loans.`)+
+  `<div class="grid k6">${kpi('Total cash · Nov 30',m(cur.cash),`${dl(cur.cash,pr.cash)} vs Oct 31`,ser(last12,r=>r.cash))+kpi('Operating cash flow · Nov',m(cur.cfo),`TTM ${m(agg(P.TTM,r=>r.cfo))}`,ser(last12,r=>r.cfo))+
+    kpi('Line of credit drawn',m(cur.loc),`${pc(cur.loc/4e6,0)} of $4.00M limit`,ser(last12,r=>r.loc))+kpi('Operating runway',runway.toFixed(1)+' mo','Cash ÷ 3-month avg opex',null)+kpi('13-week low point',m(minB),'Projected, vs $750K policy minimum',fc.map(x=>x.bal))}</div>
+  <div class="grid g2">${card('November cash bridge','Oct 31 → Nov 30',`<div class="fig t" id="f-c1"></div>`,'<code>CashFlow</code> report + Notes Receivable / Notes Payable activity')+
+    card('Bank accounts','QuickBooks balance · last reconciled',`<table class="stack"><thead><tr><th>Account</th><th>Balance</th><th>Reconciled</th></tr></thead><tbody>${acc.map(([n,p,d,c])=>`<tr><td>${n}</td><td>${n0(cur.cash*p)}</td><td><span class="chip ${c}">${d}</span></td></tr>`).join('')}<tr class="t"><td>Total cash</td><td>${n0(cur.cash)}</td><td></td></tr></tbody></table>
+     <div style="margin-top:20px"><div class="ct"><h2>Line of credit</h2><span class="m">Prime + 1.00% · $4.00M limit</span></div><div class="meter"><span style="width:${cur.loc/4e6*100}%"></span></div><div class="d" style="font-size:12px;color:var(--muted)">${m(cur.loc)} drawn · ${m(4e6-cur.loc)} available</div></div>`,'<code>query: select * from Account where AccountType = \'Bank\'</code>')}</div>
+  <div class="grid g2e">${card('13-week cash forecast','projection from open AR, open bills, payroll and scheduled fundings',`<div class="fig" id="f-c2"></div>`+lg([['Inflows',C[2]],['Outflows',C[4]],['Ending cash',C[1],1],['$750K minimum',css('red'),1]]),'open <code>Invoice</code> + <code>Bill</code> due dates; recurring items from config')+
+    card('Cash balance and line of credit','24 months',`<div class="fig" id="f-c3"></div>`+lg([['Cash',C[0]],['LOC balance',C[1],1]]),'<code>BalanceSheet?summarize_column_by=Month</code>')}</div>`;
+  fig('f-c1',(W,H)=>waterfall(W,H,wf));
+  fig('f-c2',(W,H)=>combo(W,H,{labels:fc.map(x=>x.l),bars:[{n:'Inflows',v:fc.map(x=>x.in),c:C[2]},{n:'Outflows',v:fc.map(x=>x.out),c:C[4]}],lines:[{n:'Ending cash',v:fc.map(x=>x.bal),c:C[1]}],ref:75e4,refL:'Min $750K'}));
+  fig('f-c3',(W,H)=>combo(W,H,{labels:LB,bars:[{n:'Cash',v:ser(IDX,r=>r.cash),c:C[0]}],lines:[{n:'LOC balance',v:ser(IDX,r=>r.loc),c:C[1]}]}))}
+
+/* ---------- BALANCE SHEET ---------- */
+function renderBalance(){
+  const ye=D[12],cols=[cur,pr,ye];
+  const rows=[['h','Assets'],['','Cash & equivalents',r=>r.cash],['','Notes receivable — loans',r=>r.bookEnd],['','Accrued interest receivable',r=>r.intRec],['','Prepaid & other assets',r=>r.otherA],['t','Total assets',r=>r.cash+r.bookEnd+r.intRec+r.otherA],
+    ['h','Liabilities'],['','Investor notes payable',r=>r.inv],['','Line of credit',r=>r.loc],['','Accrued interest payable',r=>r.accrued],['','Accounts payable',r=>r.ap],['t','Total liabilities',r=>r.inv+r.loc+r.accrued+r.ap],
+    ['h','Equity'],['',"Members' equity",r=>r.equity],['gt','Total liabilities & equity',r=>r.inv+r.loc+r.accrued+r.ap+r.equity]];
+  const ta=cur.cash+cur.bookEnd+cur.intRec+cur.otherA,debt=cur.inv+cur.loc;
+  T('balance').innerHTML=hd('Finance · Balance sheet',`Equity grew to ${m(cur.equity)}, ${dl(cur.equity,ye.equity).replace(/<[^>]+>/g,'').replace('▲ ','up ').replace('▼ ','down ')} since year end`,`Total assets of ${m(ta)}; ${pc(cur.bookEnd/ta,0)} is the loan book. Investor notes fund ${pc(cur.inv/cur.bookEnd,0)} of it.`)+
+  `<div class="grid k6">${kpi('Debt to equity',(debt/cur.equity).toFixed(2)+'×',`Investor notes + LOC ÷ equity · ${((pr.inv+pr.loc)/pr.equity).toFixed(2)}× last month`,ser(last12,r=>(r.inv+r.loc)/r.equity))+kpi('Equity to assets',pc(cur.equity/ta),'Capital cushion under the loan book',ser(last12,r=>r.equity/(r.cash+r.bookEnd+r.intRec+r.otherA)))+
+    kpi('Liquidity ratio',(cur.cash/(cur.accrued+cur.ap)).toFixed(1)+'×','Cash ÷ (accrued interest + AP)',ser(last12,r=>r.cash/(r.accrued+r.ap)))+kpi('Investor-funded share',pc(cur.inv/cur.bookEnd,0),'Investor notes ÷ notes receivable',null)}</div>
+  <div class="grid g2">${card('Condensed balance sheet','with month and year-to-date change',`<div class="scroll"><table><thead><tr><th>Account</th><th>Nov 30, 26</th><th>Oct 31, 26</th><th>Dec 31, 25</th><th>Δ month</th><th>Δ YTD</th></tr></thead><tbody>${rows.map(([c,n,f])=>c==='h'?`<tr class="h"><td colspan="6">${n}</td></tr>`:`<tr class="${c}"><td class="${c?'':'i'}">${n}</td>${cols.map(r=>`<td>${n0(f(r))}</td>`).join('')}<td>${n0(f(cur)-f(pr))}</td><td>${n0(f(cur)-f(ye))}</td></tr>`).join('')}
+    <tr><td class="w" colspan="6" style="color:var(--muted);font-size:11.5px">Check: assets − liabilities − equity = ${n0(ta-(cur.inv+cur.loc+cur.accrued+cur.ap+cur.equity))} ✓</td></tr></tbody></table></div>`,'<code>BalanceSheet?summarize_column_by=Month</code>')+
+    card('Funding structure','Nov 30, 2026',`<div class="fig" id="f-b1"></div>`+lg([['Notes receivable',C[0]],['Cash & other',C[5]],['Investor notes',C[3]],['LOC + payables',C[4]],['Equity',C[1]]]),'<code>BalanceSheet</code>')}</div>
+  ${card('Loan book, investor notes and equity','24 months',`<div class="fig" id="f-b2"></div>`+lg([['Notes receivable',C[0]],['Investor notes payable',C[3]],["Members' equity (right axis)",C[1],1]]),'<code>BalanceSheet?summarize_column_by=Month</code>')}`;
+  fig('f-b1',(W,H)=>combo(W,H,{labels:['Assets','Liabilities + equity'],stack:1,bars:[{n:'Notes receivable',v:[cur.bookEnd,0],c:C[0]},{n:'Cash & other',v:[cur.cash+cur.intRec+cur.otherA,0],c:C[5]},{n:'Investor notes',v:[0,cur.inv],c:C[3]},{n:'LOC + payables',v:[0,cur.loc+cur.accrued+cur.ap],c:C[4]},{n:'Equity',v:[0,cur.equity],c:C[1]}]}));
+  fig('f-b2',(W,H)=>combo(W,H,{labels:LB,bars:[{n:'Notes receivable',v:ser(IDX,r=>r.bookEnd),c:C[0]},{n:'Investor notes',v:ser(IDX,r=>r.inv),c:C[3]}],lines:[{n:'Equity',v:ser(IDX,r=>r.equity),c:C[1],r:1}]}))}
+
+/* ---------- AR / AP ---------- */
+function renderArap(){
+  const ar=[['Current',42180],['1–30',18640],['31–60',9215],['61–90',6400],['90+',12050]],ap=[['Current',31200],['1–30',6850],['31–60',0],['61–90',0],['90+',0]];
+  const art=ar.reduce((a,b)=>a+b[1],0),apt=ap.reduce((a,b)=>a+b[1],0);
+  const inv=[['Maple Row Holdings LLC','INV-2291','Extension fee',12050,104],['Fairview Flip Partners','INV-2318','Default interest',6400,72],['Oak & Ash Renovations','INV-2340','Payoff shortfall',5215,48],['Westbrook Capital LLC','INV-2352','Extension fee',4000,39],['Harbor Point Homes','INV-2377','Late fee',3420,22],['Bluebird Properties LLC','INV-2381','Draw inspection',1850,18]];
+  const bills=[['Hartwell & Pike LLP','Dec 10','Legal & professional',9800],['Lendr','Dec 12','Software & data',1450],['Brightline Inspections','Dec 14','Servicing & inspections',2275],['Summit Office Partners','Dec 15','Rent & office',4750],['Keystone Payroll Services','Dec 18','Payroll & benefits',1180],['Northgate Insurance Agency','Dec 20','Insurance',2850]];
+  const bars=(rows,tot,warn)=>`<div class="rows">${rows.map(([n,v],i)=>`<div class="hr"><div>${n} days</div><div class="bar"><span style="width:${v/tot*100}%;background:${i>=warn?css('red'):i>0?css('gold'):css('c1')}"></span></div><div class="a">${n0(v)}</div></div>`).join('')}</div>`;
+  T('arap').innerHTML=hd('Finance · Receivables & payables',`${m(ar[3][1]+ar[4][1])} of receivables are past 60 days, all of it with two borrowers`,'Invoiced borrower charges (extension, default interest, payoff shortfalls) and vendor bills. Scheduled loan interest is collected through Lendr and does not appear here.')+
+  `<div class="grid k6">${kpi('Open receivables',m(art),`${pc((ar[3][1]+ar[4][1])/art,0)} over 60 days`)+kpi('Open payables',m(apt),'No bills past 30 days')+kpi('Bills due in 14 days',m(bills.reduce((a,b)=>a+b[3],0)),bills.length+' bills · Dec 7 – Dec 21')+kpi('Undeposited funds',m(3150),'2 payments, oldest 12 days')}</div>
+  <div class="grid g2e">${card('Receivables aging','as of Nov 30',bars(ar,art,3),'<code>AgedReceivables</code> report')+card('Payables aging','as of Nov 30',bars(ap,apt,2),'<code>AgedPayables</code> report')}</div>
+  <div class="grid g2e">${card('Oldest open invoices','',`<table class="stack"><thead><tr><th>Customer</th><th>Invoice</th><th>Type</th><th>Amount</th><th>Days</th></tr></thead><tbody>${inv.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${n0(r[3])}</td><td><span class="chip ${r[4]>60?'bd':r[4]>30?'wn':'ok'}">${r[4]}</span></td></tr>`).join('')}</tbody></table>`,'<code>query: select * from Invoice where Balance &gt; \'0\'</code>')+
+    card('Bills due next 14 days','',`<table class="stack"><thead><tr><th>Vendor</th><th>Due</th><th>Category</th><th>Amount</th></tr></thead><tbody>${bills.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${n0(r[3])}</td></tr>`).join('')}</tbody></table>`,'<code>query: select * from Bill where Balance &gt; \'0\'</code>')}</div>`}
+
+/* ---------- EXPENSES ---------- */
+function renderExpenses(){
+  const keys=Object.keys(OPX),y26=P.YTD,y25=py(y26),ytd=k=>agg(y26,r=>r.opx[k]),pyd=k=>agg(y25,r=>r.opx[k]);
+  const srt=[...keys].sort((a,b)=>ytd(b)-ytd(a)),mx=ytd(srt[0])*1.08;
+  const an=keys.map(k=>{const a=(D[L-1].opx[k]+D[L-2].opx[k]+D[L-3].opx[k])/3;return[k,cur.opx[k],a,cur.opx[k]/a-1]}).sort((a,b)=>b[3]-a[3]);
+  const ven=[['Keystone Payroll Services','Payroll & benefits',648400,24,'—'],['Hartwell & Pike LLP','Legal & professional',91350,14,'W-9 ✓'],['Summit Office Partners','Rent & office',52250,11,'W-9 ✓'],['Brightline Inspections','Servicing & inspections',41980,63,'W-9 ✓'],['Northgate Insurance Agency','Insurance',31350,11,'W-9 ✓'],['Lendr','Software & data',15950,11,'Corp'],['Redline Media Co.','Marketing',28400,9,'Missing'],['Delgado CPA Group','Legal & professional',18500,4,'W-9 ✓']];
+  const top=['payroll','legal','marketing','software'];
+  T('expenses').innerHTML=hd('Finance · Expenses',`Operating expense is ${m(agg(y26,r=>r.opex))} this year, ${pc(agg(y26,r=>r.opex)/agg(y26,r=>r.rev),1)} of revenue`,'Every category against the same months last year, with a check of this month against the trailing three-month average to catch surprises before they compound.')+
+  `<div class="grid g2">${card('Operating expense by category','2026 YTD · marker = 2025 YTD',`<div class="rows">${srt.map(k=>{const a=ytd(k),b=pyd(k),v=a/b-1;return`<div class="hr"><div>${OPX[k]}<span class="s">2025: ${m(b)}</span></div><div class="bar"><span style="width:${a/mx*100}%"></span><b style="left:${b/mx*100}%"></b></div><div class="a">${m(a)} <span class="${v<=0?'up':'dn'}">${v>=0?'+':''}${pc(v,0)}</span></div></div>`}).join('')}</div>`,'<code>ProfitAndLoss</code> expense accounts, mapped')+
+    card('This month vs 3-month average','flag at +25% and $1K',`<table class="stack"><thead><tr><th>Category</th><th>Nov</th><th>3-mo avg</th><th>Change</th></tr></thead><tbody>${an.map(([k,v,a,c])=>`<tr><td>${OPX[k]}</td><td>${n0(v)}</td><td>${n0(a)}</td><td><span class="chip ${c>.25&&v-a>1000?'bd':c>.1?'wn':'ok'}">${c>=0?'+':''}${pc(c,0)}</span></td></tr>`).join('')}</tbody></table>`,'derived from monthly P&L')}</div>
+  <div class="grid g2e">${card('Monthly operating expense','24 months, stacked',`<div class="fig" id="f-e1"></div>`+lg([...top.map((k,i)=>[OPX[k],C[i]]),['All other',C[4]]]),'<code>ProfitAndLoss?summarize_column_by=Month</code>')+
+    card('Operating expense ratio','opex ÷ revenue',`<div class="fig" id="f-e2"></div>`+lg([['Opex ratio',C[0],1],['TTM average',C[1],1]]),'derived')}</div>
+  ${card('Top vendors','2026 YTD spend',`<div class="scroll"><table class="stack"><thead><tr><th>Vendor</th><th>Category</th><th>YTD paid</th><th>Transactions</th><th>1099 status</th></tr></thead><tbody>${ven.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${n0(r[2])}</td><td>${r[3]}</td><td>${r[4]==='Missing'?'<span class="chip bd">W-9 missing</span>':esc(r[4])}</td></tr>`).join('')}</tbody></table></div>`,'<code>VendorExpenses</code> report + <code>Vendor.Vendor1099</code>')}`;
+  fig('f-e1',(W,H)=>combo(W,H,{labels:LB,stack:1,bars:[...top.map((k,i)=>({n:OPX[k],v:ser(IDX,r=>r.opx[k]),c:C[i]})),{n:'All other',v:ser(IDX,r=>r.opex-top.reduce((a,k)=>a+r.opx[k],0)),c:C[4]}]}));
+  const ratio=ser(IDX,r=>r.opex/r.rev),avg=agg(P.TTM,r=>r.opex)/agg(P.TTM,r=>r.rev);
+  fig('f-e2',(W,H)=>combo(W,H,{labels:LB,lines:[{n:'Opex ratio',v:ratio,c:C[0],area:1},{n:'TTM average',v:ratio.map(()=>avg),c:C[1],dash:1}],f:v=>pc(v,0),ft:v=>pc(v,1)}))}
+
+/* ---------- TAX & OWNERS ---------- */
+function renderTax(){
+  const ni=agg(P.YTD,r=>r.ni),dist=agg(P.YTD,r=>r.dist),q=[[13,15],[16,18],[19,21],[22,23]];
+  const est=q.map(([a,b])=>agg(range(a,b),r=>r.ni)*rate),paid=[est[0],est[1],est[2],0],due=['Apr 15, 2026','Jun 15, 2026','Sep 15, 2026','Jan 15, 2027'],resv=ni*rate-paid.reduce((a,b)=>a+b,0);
+  T('tax').innerHTML=hd('Finance · Tax & owner distributions',`Owners have taken ${m(dist)} against ${m(ni)} of 2026 earnings`,`Q4 estimate of about ${m(resv)} due January 15. Book income is used as a stand-in for taxable income; confirm adjustments with the CPA.`,
+    `<label class="in" for="rate">Blended tax rate <input id="rate" type="number" min="0" max="60" step="1" value="${Math.round(rate*100)}">%</label>`)+
+  `<div class="grid k6">${kpi('Net income · 2026 YTD',m(ni),'Book basis, accrual')+kpi('Estimated tax at '+pc(rate,0),m(ni*rate),'Pass-through: paid by members')+kpi('Owner distributions · YTD',m(dist),pc(dist/ni,0)+' of net income')+kpi('Retained in business',m(ni-dist),'Net income − distributions')}</div>
+  <div class="grid g2e">${card('Quarterly estimated payments','2026 tax year',`<table class="stack"><thead><tr><th>Quarter</th><th>Due</th><th>Estimate</th><th>Paid</th><th>Status</th></tr></thead><tbody>${q.map((_,i)=>`<tr><td>Q${i+1}</td><td>${due[i]}</td><td>${n0(est[i])}</td><td>${n0(paid[i])}</td><td><span class="chip ${paid[i]?'ok':'wn'}">${paid[i]?'Paid':'Upcoming'}</span></td></tr>`).join('')}</tbody></table>`,'<code>ProfitAndLoss</code> by quarter; payments from member draw / tax distribution accounts')+
+    card('Net income vs distributions','2026 by month',`<div class="fig" id="f-t1"></div>`+lg([['Net income',C[2]],['Distributions',C[1]],['Cumulative retained (right axis)',C[0],1]]),'<code>ProfitAndLoss</code> + equity <code>GeneralLedger</code>')}</div>
+  ${card('1099 readiness','for January filing',`<div class="grid g3" style="margin:0"><div><div class="big">7</div><div class="note">vendors paid over the 1099-NEC threshold (raised to $2,000 for 2026 payments; confirm with CPA)</div></div><div><div class="big" style="color:var(--red)">1</div><div class="note">vendor missing a W-9: Redline Media Co.</div></div><div><div class="big">38</div><div class="note">investors paid note interest this year — 1099-INT forms; 3 missing W-9s in the investor file</div></div></div>`,'<code>Vendor</code> where Vendor1099 = true + <code>VendorExpenses</code>; investor interest from Lendr / GL')}`;
+  const m26=range(13,L);let c=0;const cum=m26.map(i=>c+=D[i].ni-D[i].dist);
+  fig('f-t1',(W,H)=>combo(W,H,{labels:ser(m26,r=>r.label),bars:[{n:'Net income',v:ser(m26,r=>r.ni),c:C[2]},{n:'Distributions',v:ser(m26,r=>r.dist),c:C[1]}],lines:[{n:'Cumulative retained',v:cum,c:C[0],r:1}]}));
+  $('#rate').onchange=e=>{const v=+e.target.value;if(v>=0&&v<=60){rate=v/100;renderTax()}}}
+
+/* ---------- BOOKS HEALTH ---------- */
+function renderHealth(){
+  const chk=[['Closing date set in QuickBooks','Nov 30, 2026','ok','Prevents edits to closed periods'],['Bank & card reconciliations','2 of 4 current','wn','Operating and money market through Oct 31'],['Uncategorized income / expense','$1,980 / $2,140','wn','QuickBooks default holding accounts'],['Ask My Accountant balance','$4,212 · 11 txns','wn','Needs categorization'],['Undeposited funds','$3,150 · 12 days','wn','Two payments not yet deposited'],['Notes receivable ties to Lendr','Variance $0','ok','QuickBooks NR vs Lendr principal balance'],['Investor notes tie to investor ledger','Variance $1,200','bd','Investor ledger in Lendr vs QuickBooks Notes Payable'],['Negative balances','None','ok','No asset accounts below zero'],['Journal entries this month','6 · all with memos','ok','Accruals and interest allocation'],['Suspense / clearing accounts','$0','ok','Wire clearing at zero']];
+  const sync=[['ProfitAndLoss (monthly, 24 mo)','6:00 AM','412 cells'],['BalanceSheet (monthly, 24 mo)','6:00 AM','380 cells'],['CashFlow (monthly)','6:00 AM','210 cells'],['AgedReceivables / AgedPayables','6:01 AM','29 rows'],['GeneralLedger — Notes Receivable','6:01 AM','318 rows'],['Account, Vendor, Invoice, Bill queries','6:02 AM','1,204 rows']];
+  const ok=chk.filter(c=>c[2]==='ok').length;
+  T('health').innerHTML=hd("Finance · Books health",`${ok} of ${chk.length} close checks pass; reconciliations and categorization hold November open`,'The controller’s view: is the data underneath this dashboard trustworthy? A figure is only final once these checks clear.')+
+  `<div class="grid g2">${card('Month-end close checklist','November 2026',`<table class="stack"><thead><tr><th>Check</th><th>Result</th><th>Status</th><th>Detail</th></tr></thead><tbody>${chk.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="chip ${r[2]}">${r[2]==='ok'?'Pass':r[2]==='wn'?'Review':'Fail'}</span></td><td class="w" style="color:var(--muted)">${r[3]}</td></tr>`).join('')}</tbody></table>`,'<code>Preferences</code>, <code>Account</code> balances, <code>ReconciliationReport</code> where available; Lendr tie-outs in phase 2')+
+    card('Sync status','QuickBooks API · read-only',`<div class="rows">${sync.map(r=>`<div class="hr"><div>${r[0]}<span class="s">${r[2]}</span></div><div></div><div class="a"><span class="chip ok">${r[1]}</span></div></div>`).join('')}</div><p class="note" style="margin-top:18px">Next scheduled sync 12:00 PM. Refresh token renews on each run; the connection lapses if no sync succeeds for 100 days.</p>`,'sync log table')}</div>`}
+
+/* ================= ROUTER + TOOLTIP ================= */
+const R={overview:renderOverview,pnl:renderPnl,lending:renderLending,cash:renderCash,balance:renderBalance,arap:renderArap,expenses:renderExpenses,tax:renderTax,health:renderHealth};
+Object.values(R).forEach(f=>f());
+function show(){const id=R[location.hash.slice(1)]?location.hash.slice(1):'overview';document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id==='t-'+id));
+  document.querySelectorAll('#nav a').forEach(a=>{a.classList.toggle('on',a.dataset.t===id);if(a.dataset.t===id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  try{localStorage.setItem('ccr-fin-tab',id)}catch(e){}}
+if(!location.hash){try{const s=localStorage.getItem('ccr-fin-tab');if(s&&R[s])history.replaceState(null,'','#'+s)}catch(e){}}
+addEventListener('hashchange',show);show();
+const tip=$('#tip');
+document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.style.display='none';return}tip.innerHTML=t.dataset.tip;tip.style.display='block';
+  const w=tip.offsetWidth,x=e.clientX+14+w>innerWidth?e.clientX-w-14:e.clientX+14;tip.style.left=x+'px';tip.style.top=Math.max(8,e.clientY-tip.offsetHeight-10)+'px'});
+}
+</script>
+</body>
+</html>

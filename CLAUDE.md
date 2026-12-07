@@ -1,0 +1,64 @@
+# CLAUDE.md: Crown Capital Finance Dashboard
+
+Internal finance dashboard for Crown Capital Resources (San Antonio, Texas). Reads QuickBooks Online through the Intuit Accounting API, stores snapshots in Neon Postgres and serves pages from Postgres. Hosted on Vercel (Crown Capital team, Pro).
+
+## Read these first
+1. `docs/decisions.md`: kickoff interview answers, the **Pending: ask David** list, and Phase 1 implementation notes. **Where it differs from HANDOFF.md, decisions.md wins.**
+2. `docs/handoff/HANDOFF.md`: full spec (architecture, QBO setup, data model, metric definitions, brand, phases). **Section 0's kickoff interview is already done. Do not re-run it.**
+3. `docs/handoff/prototype.html`: the visual and functional spec for all 9 tabs. Open it in a browser.
+4. `README.md`: setup, scripts, layout.
+
+## Hard rules (never break)
+- **QuickBooks is read-only.** Only `lib/qbo/client.ts` may call the Accounting API, and it only sends GET requests and single-statement SELECT queries. `lib/qbo/oauth.ts` handles OAuth token endpoints only. `npm run check:readonly` must pass. Never weaken the guard, add a write-capable SDK (node-quickbooks, intuit-oauth), or add a second fetch path to Intuit.
+- **Sandbox until production keys are approved.** Preview and Development use sandbox keys and `QBO_ENV=sandbox`.
+- **No secrets in git.** Credentials live in Vercel env vars only. Never print, log or commit tokens or keys. `.env*` is gitignored except `.env.example`.
+- **Desktop first:** 1440–1920px. Match the prototype and the brand guide (HANDOFF §7). Every data card names its QuickBooks source in the footer.
+- **Snapshots, not overwrites.** Synced rows carry `sync_run_id` and `synced_at`.
+- Texas-only lender, internal tool. Don't add public pages beyond `/signin` and `/legal/*`.
+
+## Key decisions (summary)
+- **Three QuickBooks company files**, one OAuth connection each: `resources` (Crown Capital Resources, LLC), `fund` (Crown Capital Income Fund, LP), `reit` (Crown Capital REIT LLC). Consolidated view later needs intercompany eliminations (`account_map.is_intercompany`).
+- Default entity: **Resources LLC** (assumed, pending David).
+- **Jeremy** is the QuickBooks admin who approves connections (`ADMIN_EMAILS`).
+- Loans are recorded as **sub-accounts or classes per loan**. Roll up via `qbo_account.parent_account_id`, and keep `class_id`.
+- **No 2026 budget** in QuickBooks. The budget card uses `manual_input` and shows an empty state until a budget is entered.
+- Line of credit limit and minimum cash are entered later in `manual_input` per entity. Until then, placeholders ($4.0M / $750K) are shown, labeled "placeholder".
+- Tax treatment per entity is pending David. The REIT probably isn't pass-through.
+- Sync runs **once a day** (Vercel Cron). Lendr tie-outs are deferred to Phase 4.
+- Domain: **financials.crowncapitalresources.com**. Production QBO redirect: `https://financials.crowncapitalresources.com/api/qbo/callback`.
+- Sign-in: Auth.js v5 + Microsoft Entra ID, single tenant plus `ALLOWED_EMAILS` (pending David's confirmation that this matches the Servicing Dashboard).
+
+## Stack and conventions
+- Next.js **16** App Router + TypeScript. The auth gate is `proxy.ts` (Next 16's name for middleware). `params` and `searchParams` are Promises.
+- Drizzle + `@neondatabase/serverless` **Pool** (WebSockets), because token refresh needs a real transaction with `SELECT … FOR UPDATE`. Don't switch to neon-http.
+- Plain CSS in `app/globals.css`, ported from the prototype. No Tailwind. Fonts are self-hosted via `@fontsource`.
+- Tests: Vitest with in-memory PGlite and the real migrations (`tests/helpers.ts`). Mock `fetch` for Intuit.
+- Migrations: edit `lib/db/schema.ts`, then `npm run db:generate`, and commit the SQL in `drizzle/`.
+- Run `npm run ci` (guard → typecheck → tests → build) before calling anything done.
+
+## Status
+
+### Phase 1: connection and plumbing, CODE COMPLETE (not yet verified live)
+Built: app shell and 9 placeholder tabs, Entra sign-in and the proxy gate, schema and migration, per-entity connect/callback/disconnect, encrypted tokens, row-locked refresh, force-expire test, chart-of-accounts smoke test, GET-only client, CI guard, GitHub Actions, placeholder legal pages. 34 tests pass and `next build` is clean.
+
+**Not yet done (needs real credentials):**
+- [ ] `git init`, first commit, and push to the GitHub repo the developer names (ask first)
+- [ ] Neon provisioned via Vercel Marketplace; `npm run db:migrate` run
+- [ ] Entra ID app registered; sign-in works locally and on a preview deployment
+- [ ] Intuit app dev keys in Vercel env; three sandbox companies created
+- [ ] On `/settings/quickbooks`, for each entity: connect, run "Test: pull chart of accounts", run "Test token refresh", disconnect and reconnect
+- [ ] Vercel Deployment Protection on for previews
+
+### Phase 2: sync and mapping (NOT STARTED; get the developer's OK first)
+- `/api/cron/sync`, protected by `CRON_SECRET`, plus a daily cron in `vercel.json`. Loop over connected entities and pull every dataset in HANDOFF §3.6. Skip `BudgetVsActuals`, since there's no budget.
+- A recursive report parser flattens P&L, Balance Sheet and Cash Flow to `{account_id, period, amount}` by **account ID** (`ColData[0].id`).
+- Page GeneralLedger by quarter. Back off on 429 (`RetryableError`).
+- `/settings/accounts` mapping screen (admin), including the intercompany flag. Unmapped accounts with activity become a Books Health warning.
+- Assert that mapped net income equals QBO net income for every month and entity.
+- Settings screen for `manual_input` (LOC limit, min cash, tax rate, budget) per entity.
+
+### Phase 3: dashboard tabs (needs production keys)
+Per HANDOFF §8 and the prototype. Adds an entity selector plus Consolidated.
+
+## Pending: ask David (see docs/decisions.md for the full table)
+Servicing Dashboard sign-in method · tax type per entity · which entity carries the LOC and its limit · minimum-cash policy · default entity · intercompany accounts · privacy and terms wording · official crown SVG.

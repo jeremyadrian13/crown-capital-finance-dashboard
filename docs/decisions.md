@@ -1,0 +1,87 @@
+# Crown Capital Finance Dashboard: Kickoff Decisions
+
+**Interview date:** December 7, 2026
+**Source spec:** HANDOFF.md (David Little, Dec 7, 2026) + prototype/index.html
+**Where an answer here differs from HANDOFF.md, this file wins.**
+
+---
+
+## Pending: ask David
+
+| # | Question | What we're doing until answered |
+|---|---|---|
+| 1 | **How does the Servicing Dashboard sign people in?** (Dev chose "same as Servicing Dashboard" but there's no repo to check.) | Build Auth.js + Microsoft Entra ID, restricted to the Crown Capital tenant plus an email allow-list (the HANDOFF default). Swap if David says otherwise. |
+| 2 | **How is each entity taxed?** Resources LLC, Income Fund LP and REIT LLC. The REIT likely files as a REIT (corporate return), not pass-through. | Not needed for Phase 1. Tax & Owners tab stays pass-through per HANDOFF until answered; REIT treatment flagged. |
+| 3 | **Line of credit: which entity carries it, and what is the limit?** | Stored per entity in `manual_input`, entered later on a settings screen. Prototype placeholder ($4.0M) shown with a "placeholder" label until entered. |
+| 4 | **Minimum-cash policy.** | Stored in `manual_input`. Placeholder $750K shown with a "placeholder" label until entered. |
+| 5 | **Default entity when the dashboard opens.** Dev chose "one entity" but didn't name it. | **Assumed: Crown Capital Resources, LLC.** One config value; easy to change. |
+| 6 | **Which accounts are intercompany** between the three entities (management fees, intercompany loans, etc.)? | Not needed until consolidation (Phase 2–3). `account_map` gets an `is_intercompany` flag from day one. |
+| 7 | **Privacy policy and terms wording** for `/legal/privacy` and `/legal/terms` (Intuit requires these for production keys). | Not needed for sandbox. Simple placeholder pages in Phase 1. |
+| 8 | **Official crown SVG** from the brand assets. | Prototype mark in use, labeled as placeholder. |
+
+---
+
+## Round 1: Project and hosting
+
+| Question | Answer | Effect |
+|---|---|---|
+| Existing Servicing Dashboard repo to match? | **No, start fresh** | Use the HANDOFF stack: Next.js (App Router) + TypeScript, Neon Postgres, Drizzle, Auth.js. |
+| Vercel account and plan | **Crown Capital team (Pro)** | Cron frequency isn't plan-limited. |
+| New repo or inside Servicing repo? | **New repo** | Standalone repo: `crown-capital-finance-dashboard`. |
+| Sign-in | **Same as Servicing Dashboard** → method unknown, **ask David** (Pending #1) | Entra ID SSO built as the working default. |
+
+## Round 2: QuickBooks access
+
+| Question | Answer | Effect |
+|---|---|---|
+| Intuit Developer account on a shared company login? | **Yes** | Use the existing account; create the app `Crown Capital Finance Dashboard` (Accounting scope only). |
+| QuickBooks admin who approves the connection | **Jeremy** (not David, as HANDOFF assumed) | Jeremy runs the OAuth consent for each company file. |
+| Number of QuickBooks company files | **Three separate files** | **Multi-entity from Phase 1:** three `realmId`s, three OAuth connections, entity selector in the top bar + Consolidated view later. |
+| Entities | Crown Capital Resources, LLC · Crown Capital Income Fund, LP · Crown Capital REIT LLC | Seeded as the entity list. |
+| Default view | **One entity** → assumed Resources LLC (Pending #5) | Entity pill defaults to Resources LLC. |
+| Sandbox first? | **Yes** | All Phase 1 work against `sandbox-quickbooks.api.intuit.com`. Preview deployments use sandbox keys only. |
+
+## Round 3: Accounting setup
+
+| Question | Answer | Effect |
+|---|---|---|
+| How is the loan book recorded? | **Sub-account or class per loan** | Phase 2 mapping rolls loan sub-accounts up to "Notes receivable — loans" by parent account; parser keeps the per-loan detail for later Lendr tie-outs. |
+| 2026 budget in QuickBooks? | **No budget yet** | Overview "budget vs actual" card shows an empty state until a budget is entered in `manual_input`. No `BudgetVsActuals` sync. |
+| Entity tax type | **Ask David** (Pending #2) | — |
+| LOC limit and minimum cash | **Developer will enter real values later**; not provided today (Pending #3, #4) | Settings screen for `manual_input`, per entity. |
+
+## Round 4: Scope and timing
+
+| Question | Answer | Effect |
+|---|---|---|
+| Phase for this session | **Phase 1 only:** connection and plumbing | See build plan below. |
+| Sync frequency | **Once a day** | Vercel Cron daily (Phase 2). Stale-data banner threshold stays at 24h + a grace period. |
+| Stub Lendr tie-outs now? | **No, later** | Phase 4 as written. |
+| Custom domain | **financials.crowncapitalresources.com** (HANDOFF said `finance.`) | Production redirect URI: `https://financials.crowncapitalresources.com/api/qbo/callback`. |
+
+---
+
+## Standing ground rules (from the developer)
+
+- **QuickBooks is read-only.** Only GET requests and SELECT queries, enforced in one client module plus a CI check, even though Intuit's scope allows writes.
+- **Sandbox until production keys are approved.**
+- **No secrets in git.** Credentials live in Vercel environment variables only.
+- **Desktop first:** design for 1440–1920px; match the prototype and the Crown Capital brand guide.
+
+---
+
+## Phase 1 implementation notes (Dec 7, 2026)
+
+Small departures from HANDOFF.md made during the build, and why:
+
+| Item | HANDOFF said | Built | Why |
+|---|---|---|---|
+| Next.js version | App Router | **Next.js 16**; sign-in gate lives in `proxy.ts` | Next 16 renamed `middleware` to `proxy`. |
+| Fonts | `next/font/google` | **Self-hosted via `@fontsource`** (same three faces) | No calls to Google at runtime; builds work offline. |
+| OAuth callback | Public route | **Requires sign-in** (plus the state check) | Stricter. The admin's browser is already signed in when Intuit redirects back. |
+| Connection table key | `realm_id` | **`entity_key`** (resources / fund / reit), with (realm, environment) unique | Three company files. One QuickBooks company can't be attached to two entities. |
+| Token environment | — | Each connection records `sandbox` or `production`; the client refuses a mismatch with `QBO_ENV` | Sandbox tokens can never hit production, or the reverse. |
+| Audit | `sync_run` | `sync_run` + **`qbo_api_call`** (every GET) + **`connection_event`** | Answers Intuit's security questionnaire and Books Health later. |
+| Admins | "signed-in admins" | `ADMIN_EMAILS` env var (subset of `ALLOWED_EMAILS`) | Jeremy approves the connections. |
+| Logo | Official SVG from brand assets | Prototype's simplified crown, marked as placeholder | **Need the official crown SVG** (add to Pending). |
+| Sync tests in UI | — | "Test: pull chart of accounts" and "Test token refresh" buttons per entity | Phase 1 acceptance checks, runnable against the sandbox. |

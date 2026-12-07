@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Fails the build if anything but lib/qbo/client.ts talks to QuickBooks,
+      # or if that client ever sends anything other than GET.
+      - run: npm run check:readonly
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          QBO_ENV: sandbox
