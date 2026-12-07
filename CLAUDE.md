@@ -49,7 +49,7 @@ Built: app shell and 9 placeholder tabs, Entra sign-in and the proxy gate, schem
 - [x] On `/settings/quickbooks`, for each entity: connect, run "Test: pull chart of accounts", run "Test token refresh", disconnect and reconnect. Passed for all three locally and on the `phase1-preview` deployment: 89 accounts per company, refresh recovered, revoke + reconnect OK, every QBO call a GET (15/15 returned 200)
 - [x] Vercel Deployment Protection on for previews. Vercel Authentication covers all deployments except custom domains (verified via the Vercel API), Dec 7, 2026
 
-### Phase 2: sync and mapping, VERIFIED (sandbox, Dec 7, 2026; first production cron run pending)
+### Phase 2: sync and mapping, VERIFIED (sandbox, Dec 7, 2026)
 Built: report parsers (`lib/qbo/parse.ts`), the sync job (`lib/sync/run.ts`), `/api/cron/sync` + daily cron in `vercel.json`, Run sync now, net income tie-out that fails the run, `/settings/accounts` mapping (parent roll-up, intercompany flag, suggestions), `/settings/inputs`, Books Health warnings. Migration `0001_sync_snapshots` adds `report_total`, `gl_line`, `company_pref` and `report_fact.section`. 82 tests pass and `next build` is clean.
 
 **Verification checklist:**
@@ -59,7 +59,7 @@ Built: report parsers (`lib/qbo/parse.ts`), the sync job (`lib/sync/run.ts`), `/
 - [x] `/settings/inputs` saves, validates and clears per entity
 - [x] Sync on the `phase1-preview` deployment for all three entities: runs #16–18 ok, 20 calls each, 60/60 GET → 200, net income check passed. `CRON_SECRET` set for Production and Preview; the cron route answers 401 without it
 - [x] All three sandboxes mapped (suggestions applied: 60 own mappings + 30 inherited each); re-sync passes the net income check for all three, 24/24 months, 0 unmapped (runs #13–15, local)
-- [ ] After merge to main: the first scheduled cron run succeeds in production
+- [x] Merged to main (`a6cf08d`); production registers the cron (`0 10 * * *`). Triggered once with `vercel crons run /api/cron/sync`: runs #19–21 (trigger `cron`) ok, 60/60 GET → 200, net income check passed. It passes Deployment Protection with the real secret
 
 **Rules for later phases:** read synced data only from the entity's `latestOkRun`. `report_fact.account_id` may be a synthetic ID (`__net_income`); GL lines may carry `__not_specified`.
 
