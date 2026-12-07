@@ -168,9 +168,10 @@ export async function syncEntity(entity: EntityKey, trigger: SyncTrigger, opts: 
       await insert(agingBucket, bucketRows(kind, aging.asOf || today, aging.rows));
     }
 
-    // 4. General ledger, one call per quarter (report size cap).
+    // 4. General ledger, one call per quarter (report size cap). Parent headings carry names, not IDs.
+    const idByPath = new Map(accts.map((a) => [a.FullyQualifiedName ?? a.Name, a.Id]));
     for (const q of quarterRanges(start, today)) {
-      const lines = parseGeneralLedger(await rpt("GeneralLedger", { start_date: q.start, end_date: q.end, accounting_method: BASIS }));
+      const lines = parseGeneralLedger(await rpt("GeneralLedger", { start_date: q.start, end_date: q.end, accounting_method: BASIS }), idByPath);
       await insert(glLine, lines.map((l) => ({ ...l, syncRunId: runId, realmId, amount: l.amount.toFixed(2), syncedAt })));
     }
 

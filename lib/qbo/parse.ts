@@ -255,8 +255,16 @@ export type GlLine = {
   amount: number;
 };
 
-/** Transaction lines, each tagged with the nearest enclosing account section. Skips beginning balances and totals. */
-export function parseGeneralLedger(report: QboReport): GlLine[] {
+export const NOT_SPECIFIED_ID = "__not_specified";
+
+/**
+ * Transaction lines, each tagged with the nearest enclosing account section.
+ * Skips beginning balances, totals and zero-amount link lines.
+ * Parent-account headings in the GL carry no ID, only the name, so pass
+ * `accountIdByPath` (FullyQualifiedName → Id from the chart of accounts) to
+ * resolve them; e.g. "Landscaping Services:Job Materials".
+ */
+export function parseGeneralLedger(report: QboReport, accountIdByPath: Map<string, string> = new Map()): GlLine[] {
   const keys = (report.Columns?.Column ?? []).map(
     (c) => (c.MetaData ?? []).find((m) => m.Name === "ColKey")?.Value ?? "",
   );
@@ -267,15 +275,26 @@ export function parseGeneralLedger(report: QboReport): GlLine[] {
   const out: GlLine[] = [];
   const cell = (cells: Cell[], i: number) => (i >= 0 ? cells[i] : undefined);
   const text = (c?: Cell) => (c?.value ? c.value : null);
-  const walk = (rows: Row[], accountId: string | null) => {
+  const walk = (rows: Row[], accountId: string | null, path: string[]) => {
     for (const row of rows) {
-      const acct = row.Header?.ColData?.[0]?.id ?? accountId;
-      if (row.Rows?.Row) walk(row.Rows.Row, acct);
+      const h = row.Header?.ColData?.[0];
+      let acct = accountId;
+      let here = path;
+      if (h) {
+        here = [...path, h.value ?? ""];
+        acct =
+          h.id ??
+          accountIdByPath.get(here.join(":")) ??
+          (path.length === 0 && h.value === "Not Specified" ? NOT_SPECIFIED_ID : null);
+      }
+      if (row.Rows?.Row) walk(row.Rows.Row, acct, here);
       const cells = row.ColData;
       if (!cells || row.Rows) continue;
       const date = cells[iDate]?.value ?? "";
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue; // "Beginning Balance" and similar
-      if (!acct) throw new Error(`GeneralLedger line on ${date} is outside any account section`);
+      const amount = parseAmount(cells[iAmt]?.value) ?? 0;
+      if (amount === 0) continue;
+      if (!acct) throw new Error(`GeneralLedger line on ${date} under "${here.join(":")}" has no account ID`);
       out.push({
         accountId: acct,
         txnDate: date,
@@ -285,11 +304,11 @@ export function parseGeneralLedger(report: QboReport): GlLine[] {
         party: text(cell(cells, iName)),
         memo: text(cell(cells, iMemo)),
         splitAccountId: cell(cells, iSplit)?.id ?? null,
-        amount: parseAmount(cells[iAmt]?.value) ?? 0,
+        amount,
       });
     }
   };
-  walk(report.Rows?.Row ?? [], null);
+  walk(report.Rows?.Row ?? [], null, []);
   return out;
 }
 

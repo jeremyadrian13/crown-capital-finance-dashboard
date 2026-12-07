@@ -87,7 +87,7 @@ describe("syncEntity", () => {
     expect(await count(vendorSpend)).toBeGreaterThan(0);
     expect(await count(openItem)).toBe(25);
     expect(await count(companyPref)).toBe(1);
-    expect(await count(glLine)).toBe(0); // the sandbox ledger fixture is a quiet quarter
+    expect(await count(glLine)).toBeGreaterThan(400); // the fake serves the same quarter 8 times
     expect((await db.select().from(qboAccount)).length).toBe(89);
 
     const pl = await db.select().from(reportFact).where(and(eq(reportFact.report, "ProfitAndLoss"), eq(reportFact.accountId, "45")));

@@ -121,8 +121,13 @@ describe("aging and vendor parsers", () => {
 });
 
 describe("general ledger parser", () => {
-  it("returns no lines for the sandbox's quiet quarter but reads its columns", () => {
-    expect(parseGeneralLedger(fixture("GeneralLedger"))).toEqual([]);
+  it("reads a real sandbox quarter: every line has an account and the total ties", () => {
+    const accounts = (fixture("Account") as unknown as { QueryResponse: { Account: { Id: string; FullyQualifiedName: string }[] } }).QueryResponse.Account;
+    const byPath = new Map(accounts.map((a) => [a.FullyQualifiedName, a.Id]));
+    const lines = parseGeneralLedger(fixture("GeneralLedger"), byPath);
+    expect(lines.length).toBeGreaterThan(50);
+    expect(lines.every((l) => l.accountId && /^\d{4}-\d{2}-\d{2}$/.test(l.txnDate) && l.amount !== 0)).toBe(true);
+    expect(round2(lines.reduce((s, l) => s + l.amount, 0))).toBe(47215.86); // sum of the report's top-level section totals
   });
 
   it("tags lines with the nearest account section and skips beginning balances", () => {
@@ -139,12 +144,14 @@ describe("general ledger parser", () => {
         Header: { ColData: [{ value: "Notes Receivable", id: "90" }, ...blank().slice(1)] },
         Rows: { Row: [
           { type: "Data", ColData: [{ value: "Beginning Balance" }, ...blank().slice(1, 7), { value: "250000.00" }] },
-          { type: "Section", Header: { ColData: [{ value: "Loan 123 Main", id: "91" }, ...blank().slice(1)] },
-            Rows: { Row: [{ type: "Data", ColData: line }] } },
+          // Parent headings in the GL carry a name but no ID: resolved by full path.
+          { type: "Section", Header: { ColData: [{ value: "Loan 123 Main" }, ...blank().slice(1)] },
+            Rows: { Row: [{ type: "Data", ColData: line }, { type: "Data", ColData: [...line.slice(0, 6), { value: ".00" }, { value: "" }] }] } },
         ] },
       }] },
     };
-    expect(parseGeneralLedger(report)).toEqual([{
+    expect(() => parseGeneralLedger(report)).toThrow(/Notes Receivable:Loan 123 Main/);
+    expect(parseGeneralLedger(report, new Map([["Notes Receivable:Loan 123 Main", "91"]]))).toEqual([{
       accountId: "91", txnDate: "2026-11-03", txnType: "Deposit", txnId: "77", docNumber: "1001",
       party: "Borrower LLC", memo: "Loan payoff", splitAccountId: "35", amount: -250000,
     }]);
