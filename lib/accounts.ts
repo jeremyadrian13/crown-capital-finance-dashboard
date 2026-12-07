@@ -44,6 +44,17 @@ export function isValidLine(group: string, line: string): boolean {
   return !!groupByKey(group)?.lines.includes(line);
 }
 
+/** Parses a "group|line" form value; "" means no mapping of its own. Throws on unknown or wrong-statement lines. */
+export function parseLineValue(v: string, isPl: boolean): { group: string; line: string } | null {
+  if (!v) return null;
+  const i = v.indexOf("|");
+  const group = v.slice(0, i);
+  const line = v.slice(i + 1);
+  if (i < 0 || !isValidLine(group, line)) throw new Error(`Unknown dashboard line: ${v}`);
+  if ((groupByKey(group)!.statement === "PL") !== isPl) throw new Error(`"${line}" belongs on the other statement for this account`);
+  return { group, line };
+}
+
 const PL_TYPES = new Set(["Income", "Other Income", "Cost of Goods Sold", "Expense", "Other Expense"]);
 export const isPlAccountType = (t: string | null | undefined) => !!t && PL_TYPES.has(t);
 
@@ -162,4 +173,35 @@ export function checkNetIncome(facts: PlFact[], qboNetIncome: Map<string, number
     return { periodStart: p, qbo, mapped: m, diff: r2(m - qbo) };
   });
   return { ok: months.every((x) => Math.abs(x.diff) < 0.005), months, unmapped: [...unmapped].sort() };
+}
+
+// ---- Parent roll-up ----
+
+export type OwnMap = MapEntry & { line: string; isIntercompany: boolean };
+export type EffectiveMap = OwnMap & { inheritedFrom: string | null };
+
+/**
+ * An account without its own mapping inherits the nearest mapped ancestor's
+ * (loan sub-accounts roll up to "Notes receivable — loans" via the parent).
+ */
+export function resolveMaps(
+  accounts: { accountId: string; parentAccountId: string | null }[],
+  own: Map<string, OwnMap>,
+): Map<string, EffectiveMap> {
+  const parent = new Map(accounts.map((a) => [a.accountId, a.parentAccountId]));
+  const out = new Map<string, EffectiveMap>();
+  for (const a of accounts) {
+    const seen = new Set<string>();
+    let cur: string | null = a.accountId;
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const m = own.get(cur);
+      if (m) {
+        out.set(a.accountId, { ...m, inheritedFrom: cur === a.accountId ? null : cur });
+        break;
+      }
+      cur = parent.get(cur) ?? null;
+    }
+  }
+  return out;
 }

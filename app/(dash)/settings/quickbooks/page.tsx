@@ -1,5 +1,6 @@
 import { desc } from "drizzle-orm";
 import { PageHeader, Card } from "@/components/ui";
+import { SettingsNav } from "@/components/SettingsNav";
 import { ENTITIES, isEntityKey, getEntity } from "@/lib/entities";
 import { getDb, isDbConfigured } from "@/lib/db";
 import { qboConnection, connectionEvent, qboApiCall, syncRun } from "@/lib/db/schema";
@@ -51,6 +52,7 @@ export default async function QuickBooksSettings({ searchParams }: { searchParam
         title={`${conns.filter((c) => c.status === "connected").length} of ${ENTITIES.length} QuickBooks company files connected`}
         caption={`Each entity is its own QuickBooks company file and its own connection. Access is read-only: the dashboard only ever reads reports and runs SELECT queries. Environment: ${env}.`}
       />
+      <SettingsNav active="/settings/quickbooks" />
 
       {sp.connected && isEntityKey(sp.connected) && <div className="alert ok">{getEntity(sp.connected).name} connected.</div>}
       {sp.notice && <div className="alert ok">{flashEntity ? `${flashEntity}: ` : ""}{sp.notice}</div>}

@@ -14,7 +14,7 @@ import {
   parseAging, parseGeneralLedger, parseSummaryReport, parseVendorExpenses, quarterRanges,
   type AgingRow, type QboReport,
 } from "@/lib/qbo/parse";
-import { checkNetIncome, type NetIncomeCheck } from "@/lib/accounts";
+import { checkNetIncome, resolveMaps, type NetIncomeCheck } from "@/lib/accounts";
 
 export type SyncTrigger = "cron" | "manual";
 
@@ -210,7 +210,10 @@ export async function syncEntity(entity: EntityKey, trigger: SyncTrigger, opts: 
     const ni = checkNetIncome(
       pl.facts.map((f) => ({ accountId: f.accountId, section: f.groups[0] ?? null, periodStart: f.periodStart, amount: f.amount })),
       new Map(pl.totals.filter((t) => t.group === "NetIncome").map((t) => [t.periodStart, t.amount])),
-      new Map(maps.map((m) => [m.accountId, { group: m.dashboardGroup, sign: m.sign }])),
+      resolveMaps(
+        accts.map((a) => ({ accountId: a.Id, parentAccountId: a.ParentRef?.value ?? null })),
+        new Map(maps.map((m) => [m.accountId, { group: m.dashboardGroup, line: m.dashboardLine, sign: m.sign, isIntercompany: m.isIntercompany }])),
+      ),
     );
     if (!ni.ok) {
       const bad = ni.months.filter((m) => Math.abs(m.diff) >= 0.005);

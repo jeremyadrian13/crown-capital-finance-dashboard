@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkNetIncome, DASHBOARD_GROUPS, isValidLine, suggestMapping } from "@/lib/accounts";
+import { checkNetIncome, DASHBOARD_GROUPS, isValidLine, resolveMaps, suggestMapping } from "@/lib/accounts";
 
 const facts = [
   { accountId: "1", section: "Income", periodStart: "2026-11-01", amount: 1000 },
@@ -64,5 +64,27 @@ describe("suggestMapping", () => {
 
   it("has unique group keys", () => {
     expect(new Set(DASHBOARD_GROUPS.map((g) => g.key)).size).toBe(DASHBOARD_GROUPS.length);
+  });
+});
+
+describe("resolveMaps", () => {
+  const accounts = [
+    { accountId: "10", parentAccountId: null },
+    { accountId: "11", parentAccountId: "10" },
+    { accountId: "12", parentAccountId: "11" },
+    { accountId: "13", parentAccountId: "10" },
+    { accountId: "20", parentAccountId: null },
+  ];
+  const nr = { group: "assets", line: "Notes receivable — loans", sign: 1, isIntercompany: false };
+  it("rolls sub-accounts up to the nearest mapped ancestor", () => {
+    const own = new Map([["10", nr], ["13", { ...nr, line: "Other assets" }]]);
+    const r = resolveMaps(accounts, own);
+    expect(r.get("12")).toMatchObject({ line: "Notes receivable — loans", inheritedFrom: "10" });
+    expect(r.get("13")).toMatchObject({ line: "Other assets", inheritedFrom: null });
+    expect(r.has("20")).toBe(false);
+  });
+  it("survives a parent cycle", () => {
+    const r = resolveMaps([{ accountId: "1", parentAccountId: "2" }, { accountId: "2", parentAccountId: "1" }], new Map());
+    expect(r.size).toBe(0);
   });
 });
