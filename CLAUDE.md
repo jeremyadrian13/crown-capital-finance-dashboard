@@ -42,7 +42,7 @@ Internal finance dashboard for Crown Capital Resources (San Antonio, Texas). Rea
 Built: app shell and 9 placeholder tabs, Entra sign-in and the proxy gate, schema and migration, per-entity connect/callback/disconnect, encrypted tokens, row-locked refresh, force-expire test, chart-of-accounts smoke test, GET-only client, CI guard, GitHub Actions, placeholder legal pages. 34 tests pass and `next build` is clean.
 
 **Not yet done (needs real credentials):**
-- [ ] `git init`, first commit, and push to the GitHub repo the developer names (ask first)
+- [x] `git init`, first commit, and push to the GitHub repo the developer names (ask first). Pushed to `jeremyadrian13/crown-capital-finance-dashboard` (public, by the developer's choice), Dec 7, 2026
 - [ ] Neon provisioned via Vercel Marketplace; `npm run db:migrate` run
 - [ ] Entra ID app registered; sign-in works locally and on a preview deployment
 - [ ] Intuit app dev keys in Vercel env; three sandbox companies created
