@@ -16,8 +16,8 @@ export default async function DashLayout({ children }: { children: React.ReactNo
       <TabNav />
       <div className={`banner${sandbox ? " sandbox" : ""}`}>
         {sandbox
-          ? "Sandbox mode: connected to Intuit's test companies, not Crown Capital's books. Phase 1 build: the dashboard tabs arrive in Phase 3."
-          : "Phase 1 build: QuickBooks connections only. The dashboard tabs arrive in Phase 3."}
+          ? "Sandbox mode: connected to Intuit's test companies, not Crown Capital's books. Phase 2 build: daily sync and account mapping are live; the dashboard tabs arrive in Phase 3."
+          : "Phase 2 build: QuickBooks sync and account mapping only. The dashboard tabs arrive in Phase 3."}
       </div>
       <main>{children}</main>
       <footer className="site">
