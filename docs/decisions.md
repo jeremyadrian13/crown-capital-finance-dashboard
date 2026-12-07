@@ -92,3 +92,8 @@ Small departures from HANDOFF.md made during the build, and why:
 |---|---|---|---|
 | GitHub repo | Private | **Public**: `jeremyadrian13/crown-capital-finance-dashboard` (developer's choice) | No secrets in git; keep Vercel Deployment Protection on for previews. |
 | Vercel team | Crown Capital team (Pro) | **Developer's personal Vercel team** for the sandbox phase; no Crown Capital team on this login | Transfer the project to a Crown Capital Pro team before production keys (Hobby terms don't allow commercial use). |
+| Sandbox companies | One per entity | Resources = US 280d; Fund = US ab94; REIT = US 23ce (Fund/REIT swapped on reconnect; harmless in sandbox) | Production: each entity's real company file. |
+| Environments and database | Separate per environment | One Neon database and one `TOKEN_ENCRYPTION_KEY` shared by Development, Preview and Production | Split with a Neon branch and a new production key before production keys. |
+| Redirect URIs | localhost + production domain | Also the `phase1-preview` branch alias (Entra, Intuit, `QBO_REDIRECT_URI` scoped to that branch) | Each new preview branch needs its URI registered, or test on `phase1-preview`. |
+| Entra client secret | — | Rotated once during setup after a value was exposed in a tool log; current secret expires Dec 2028 | Calendar the renewal. |
+| Local testing | — | `DEV_AUTH_BYPASS_EMAIL` in `.env.development.local` (gitignored) for in-app browser testing | Never set it on Vercel (the code ignores it there anyway). |

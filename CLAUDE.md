@@ -38,15 +38,15 @@ Internal finance dashboard for Crown Capital Resources (San Antonio, Texas). Rea
 
 ## Status
 
-### Phase 1: connection and plumbing, CODE COMPLETE (not yet verified live)
+### Phase 1: connection and plumbing, VERIFIED (sandbox, Dec 7, 2026)
 Built: app shell and 9 placeholder tabs, Entra sign-in and the proxy gate, schema and migration, per-entity connect/callback/disconnect, encrypted tokens, row-locked refresh, force-expire test, chart-of-accounts smoke test, GET-only client, CI guard, GitHub Actions, placeholder legal pages. 34 tests pass and `next build` is clean.
 
-**Not yet done (needs real credentials):**
+**Verification checklist (all done):**
 - [x] `git init`, first commit, and push to the GitHub repo the developer names (ask first). Pushed to `jeremyadrian13/crown-capital-finance-dashboard` (public, by the developer's choice), Dec 7, 2026
 - [x] Neon provisioned via Vercel Marketplace; `npm run db:migrate` run. Neon `crown-finance-db` (free plan, `iad1`), connected to all environments; `0000_init` applied and all 11 tables verified, Dec 7, 2026
-- [ ] Entra ID app registered; sign-in works locally and on a preview deployment
-- [ ] Intuit app dev keys in Vercel env; three sandbox companies created
-- [ ] On `/settings/quickbooks`, for each entity: connect, run "Test: pull chart of accounts", run "Test token refresh", disconnect and reconnect
+- [x] Entra ID app registered; sign-in works locally and on a preview deployment. App `Crown Capital Finance Dashboard` (client ID `e339c0dd-c1de-4a14-95d5-5ef1d489b347`), single tenant; tenant sign-in is federated through GoDaddy, which fails inside embedded browsers, so use a regular browser
+- [x] Intuit app dev keys in Vercel env; three sandbox companies created. Accounting scope only; sandboxes US 280d / 23ce / ab94 (QBO Plus)
+- [x] On `/settings/quickbooks`, for each entity: connect, run "Test: pull chart of accounts", run "Test token refresh", disconnect and reconnect. Passed for all three locally and on the `phase1-preview` deployment: 89 accounts per company, refresh recovered, revoke + reconnect OK, every QBO call a GET (15/15 returned 200)
 - [x] Vercel Deployment Protection on for previews. Vercel Authentication covers all deployments except custom domains (verified via the Vercel API), Dec 7, 2026
 
 ### Phase 2: sync and mapping (NOT STARTED; get the developer's OK first)
