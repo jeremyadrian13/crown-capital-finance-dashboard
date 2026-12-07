@@ -85,3 +85,10 @@ Small departures from HANDOFF.md made during the build, and why:
 | Admins | "signed-in admins" | `ADMIN_EMAILS` env var (subset of `ALLOWED_EMAILS`) | Jeremy approves the connections. |
 | Logo | Official SVG from brand assets | Prototype's simplified crown, marked as placeholder | **Need the official crown SVG** (add to Pending). |
 | Sync tests in UI | — | "Test: pull chart of accounts" and "Test token refresh" buttons per entity | Phase 1 acceptance checks, runnable against the sandbox. |
+
+## Phase 1 verification notes (Dec 7, 2026)
+
+| Item | Planned | Actual | Follow-up |
+|---|---|---|---|
+| GitHub repo | Private | **Public**: `jeremyadrian13/crown-capital-finance-dashboard` (developer's choice) | No secrets in git; keep Vercel Deployment Protection on for previews. |
+| Vercel team | Crown Capital team (Pro) | **Developer's personal Vercel team** for the sandbox phase; no Crown Capital team on this login | Transfer the project to a Crown Capital Pro team before production keys (Hobby terms don't allow commercial use). |
