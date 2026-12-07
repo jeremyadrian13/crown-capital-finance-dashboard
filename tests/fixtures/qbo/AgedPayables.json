@@ -1,0 +1,250 @@
+{
+  "Header": {
+    "Time": "2026-12-07T12:49:59-08:00",
+    "ReportName": "AgedPayables",
+    "EndPeriod": "2026-12-07",
+    "SummarizeColumnsBy": "Total",
+    "Currency": "USD",
+    "Option": [
+      {
+        "Name": "report_date",
+        "Value": "2026-12-07"
+      },
+      {
+        "Name": "NoReportData",
+        "Value": "false"
+      }
+    ]
+  },
+  "Columns": {
+    "Column": [
+      {
+        "ColTitle": "",
+        "ColType": "Vendor"
+      },
+      {
+        "ColTitle": "Current",
+        "ColType": "Money",
+        "MetaData": [
+          {
+            "Name": "ColKey",
+            "Value": "current"
+          }
+        ]
+      },
+      {
+        "ColTitle": "1 - 30",
+        "ColType": "Money",
+        "MetaData": [
+          {
+            "Name": "ColKey",
+            "Value": "0"
+          }
+        ]
+      },
+      {
+        "ColTitle": "31 - 60",
+        "ColType": "Money",
+        "MetaData": [
+          {
+            "Name": "ColKey",
+            "Value": "1"
+          }
+        ]
+      },
+      {
+        "ColTitle": "61 - 90",
+        "ColType": "Money",
+        "MetaData": [
+          {
+            "Name": "ColKey",
+            "Value": "2"
+          }
+        ]
+      },
+      {
+        "ColTitle": "91 and Over",
+        "ColType": "Money",
+        "MetaData": [
+          {
+            "Name": "ColKey",
+            "Value": "3"
+          }
+        ]
+      },
+      {
+        "ColTitle": "Total",
+        "ColType": "Money",
+        "MetaData": [
+          {
+            "Name": "ColKey",
+            "Value": "total"
+          }
+        ]
+      }
+    ]
+  },
+  "Rows": {
+    "Row": [
+      {
+        "ColData": [
+          {
+            "value": "Brosnahan Insurance Agency",
+            "id": "31"
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": "241.23"
+          },
+          {
+            "value": "241.23"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Diego's Road Warrior Bodyshop",
+            "id": "36"
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": "755.00"
+          },
+          {
+            "value": "755.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Norton Lumber and Building Materials",
+            "id": "46"
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": "205.00"
+          },
+          {
+            "value": "205.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "PG&E",
+            "id": "48"
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": "86.44"
+          },
+          {
+            "value": "86.44"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Robertson & Associates",
+            "id": "49"
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": ""
+          },
+          {
+            "value": "315.00"
+          },
+          {
+            "value": "315.00"
+          }
+        ]
+      },
+      {
+        "Summary": {
+          "ColData": [
+            {
+              "value": "TOTAL"
+            },
+            {
+              "value": "0.00"
+            },
+            {
+              "value": "0.00"
+            },
+            {
+              "value": "0.00"
+            },
+            {
+              "value": "0.00"
+            },
+            {
+              "value": "1602.67"
+            },
+            {
+              "value": "1602.67"
+            }
+          ]
+        },
+        "type": "Section",
+        "group": "GrandTotal"
+      }
+    ]
+  }
+}

@@ -1,0 +1,272 @@
+{
+  "Header": {
+    "Time": "2026-12-07T12:50:01-08:00",
+    "ReportName": "VendorExpenses",
+    "ReportBasis": "Accrual",
+    "StartPeriod": "2025-01-01",
+    "EndPeriod": "2026-12-07",
+    "SummarizeColumnsBy": "Total",
+    "Currency": "USD",
+    "Option": [
+      {
+        "Name": "NoReportData",
+        "Value": "false"
+      }
+    ]
+  },
+  "Columns": {
+    "Column": [
+      {
+        "ColTitle": "",
+        "ColType": "Vendor"
+      },
+      {
+        "ColTitle": "Total",
+        "ColType": "Money",
+        "MetaData": [
+          {
+            "Name": "ColKey",
+            "Value": "total"
+          }
+        ]
+      }
+    ]
+  },
+  "Rows": {
+    "Row": [
+      {
+        "ColData": [
+          {
+            "value": "Bob's Burger Joint",
+            "id": "56"
+          },
+          {
+            "value": "28.49"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Books by Bessie",
+            "id": "30"
+          },
+          {
+            "value": "130.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Brosnahan Insurance Agency",
+            "id": "31"
+          },
+          {
+            "value": "2241.23"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Cal Telephone",
+            "id": "32"
+          },
+          {
+            "value": "130.86"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Chin's Gas and Oil",
+            "id": "33"
+          },
+          {
+            "value": "534.41"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Diego's Road Warrior Bodyshop",
+            "id": "36"
+          },
+          {
+            "value": "755.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Ellis Equipment Rental",
+            "id": "38"
+          },
+          {
+            "value": "112.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Hall Properties",
+            "id": "40"
+          },
+          {
+            "value": "900.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Hicks Hardware",
+            "id": "41"
+          },
+          {
+            "value": "620.51"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Lee Advertising",
+            "id": "42"
+          },
+          {
+            "value": "74.86"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Mahoney Mugs",
+            "id": "43"
+          },
+          {
+            "value": "18.08"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Norton Lumber and Building Materials",
+            "id": "46"
+          },
+          {
+            "value": "103.55"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Pam Seitz",
+            "id": "47"
+          },
+          {
+            "value": "75.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "PG&E",
+            "id": "48"
+          },
+          {
+            "value": "200.53"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Robertson & Associates",
+            "id": "49"
+          },
+          {
+            "value": "865.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Squeaky Kleen Car Wash",
+            "id": "57"
+          },
+          {
+            "value": "79.96"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Tania's Nursery",
+            "id": "50"
+          },
+          {
+            "value": "563.11"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Tim Philip Masonry",
+            "id": "51"
+          },
+          {
+            "value": "666.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": "Tony Rondonuwu",
+            "id": "52"
+          },
+          {
+            "value": "100.00"
+          }
+        ]
+      },
+      {
+        "ColData": [
+          {
+            "value": ""
+          },
+          {
+            "value": "34.00"
+          }
+        ]
+      },
+      {
+        "Summary": {
+          "ColData": [
+            {
+              "value": "TOTAL"
+            },
+            {
+              "value": "8232.59"
+            }
+          ]
+        },
+        "type": "Section",
+        "group": "GrandTotal"
+      }
+    ]
+  }
+}
