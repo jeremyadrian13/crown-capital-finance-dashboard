@@ -58,7 +58,7 @@ Built: report parsers (`lib/qbo/parse.ts`), the sync job (`lib/sync/run.ts`), `/
 - [x] `/settings/accounts` mapping screen; a flipped sign is caught by the net income check (tested on Resources)
 - [x] `/settings/inputs` saves, validates and clears per entity
 - [ ] Sync on a preview deployment for all three entities (needs `CRON_SECRET` in Vercel and a push)
-- [ ] Map Fund and REIT accounts; net income check passes for all three
+- [x] All three sandboxes mapped (suggestions applied: 60 own mappings + 30 inherited each); re-sync passes the net income check for all three, 24/24 months, 0 unmapped (runs #13–15, local)
 - [ ] After merge to main: the first scheduled cron run succeeds in production
 
 **Rules for later phases:** read synced data only from the entity's `latestOkRun`. `report_fact.account_id` may be a synthetic ID (`__net_income`); GL lines may carry `__not_specified`.
