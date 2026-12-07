@@ -43,11 +43,11 @@ Built: app shell and 9 placeholder tabs, Entra sign-in and the proxy gate, schem
 
 **Not yet done (needs real credentials):**
 - [x] `git init`, first commit, and push to the GitHub repo the developer names (ask first). Pushed to `jeremyadrian13/crown-capital-finance-dashboard` (public, by the developer's choice), Dec 7, 2026
-- [ ] Neon provisioned via Vercel Marketplace; `npm run db:migrate` run
+- [x] Neon provisioned via Vercel Marketplace; `npm run db:migrate` run. Neon `crown-finance-db` (free plan, `iad1`), connected to all environments; `0000_init` applied and all 11 tables verified, Dec 7, 2026
 - [ ] Entra ID app registered; sign-in works locally and on a preview deployment
 - [ ] Intuit app dev keys in Vercel env; three sandbox companies created
 - [ ] On `/settings/quickbooks`, for each entity: connect, run "Test: pull chart of accounts", run "Test token refresh", disconnect and reconnect
-- [ ] Vercel Deployment Protection on for previews
+- [x] Vercel Deployment Protection on for previews. Vercel Authentication covers all deployments except custom domains (verified via the Vercel API), Dec 7, 2026
 
 ### Phase 2: sync and mapping (NOT STARTED; get the developer's OK first)
 - `/api/cron/sync`, protected by `CRON_SECRET`, plus a daily cron in `vercel.json`. Loop over connected entities and pull every dataset in HANDOFF §3.6. Skip `BudgetVsActuals`, since there's no budget.
