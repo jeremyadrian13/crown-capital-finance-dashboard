@@ -240,3 +240,73 @@ export function parseVendorExpenses(report: QboReport): { vendorId: string; vend
   walk(report.Rows?.Row ?? []);
   return out;
 }
+
+// ---- GeneralLedger ----
+
+export type GlLine = {
+  accountId: string;
+  txnDate: string;
+  txnType: string | null;
+  txnId: string | null;
+  docNumber: string | null;
+  party: string | null;
+  memo: string | null;
+  splitAccountId: string | null;
+  amount: number;
+};
+
+/** Transaction lines, each tagged with the nearest enclosing account section. Skips beginning balances and totals. */
+export function parseGeneralLedger(report: QboReport): GlLine[] {
+  const keys = (report.Columns?.Column ?? []).map(
+    (c) => (c.MetaData ?? []).find((m) => m.Name === "ColKey")?.Value ?? "",
+  );
+  const at = (k: string) => keys.indexOf(k);
+  const iDate = at("tx_date"), iType = at("txn_type"), iDoc = at("doc_num"), iName = at("name");
+  const iMemo = at("memo"), iSplit = at("split_acc"), iAmt = at("subt_nat_amount");
+  if (iDate < 0 || iAmt < 0) throw new Error("GeneralLedger is missing tx_date or subt_nat_amount columns");
+  const out: GlLine[] = [];
+  const cell = (cells: Cell[], i: number) => (i >= 0 ? cells[i] : undefined);
+  const text = (c?: Cell) => (c?.value ? c.value : null);
+  const walk = (rows: Row[], accountId: string | null) => {
+    for (const row of rows) {
+      const acct = row.Header?.ColData?.[0]?.id ?? accountId;
+      if (row.Rows?.Row) walk(row.Rows.Row, acct);
+      const cells = row.ColData;
+      if (!cells || row.Rows) continue;
+      const date = cells[iDate]?.value ?? "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue; // "Beginning Balance" and similar
+      if (!acct) throw new Error(`GeneralLedger line on ${date} is outside any account section`);
+      out.push({
+        accountId: acct,
+        txnDate: date,
+        txnType: text(cell(cells, iType)),
+        txnId: cell(cells, iType)?.id ?? null,
+        docNumber: text(cell(cells, iDoc)),
+        party: text(cell(cells, iName)),
+        memo: text(cell(cells, iMemo)),
+        splitAccountId: cell(cells, iSplit)?.id ?? null,
+        amount: parseAmount(cells[iAmt]?.value) ?? 0,
+      });
+    }
+  };
+  walk(report.Rows?.Row ?? [], null);
+  return out;
+}
+
+/** Calendar quarters covering [start, end], clipped to the range. Dates are YYYY-MM-DD. */
+export function quarterRanges(start: string, end: string): { start: string; end: string }[] {
+  const out: { start: string; end: string }[] = [];
+  let [y, m] = start.split("-").map(Number);
+  m = m - ((m - 1) % 3); // first month of the quarter
+  for (;;) {
+    const qs = `${y}-${String(m).padStart(2, "0")}-01`;
+    if (qs > end) break;
+    const em = m + 2;
+    const last = new Date(Date.UTC(y, em, 0)).getUTCDate();
+    const qe = `${y}-${String(em).padStart(2, "0")}-${String(last).padStart(2, "0")}`;
+    out.push({ start: qs < start ? start : qs, end: qe > end ? end : qe });
+    m += 3;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  return out;
+}

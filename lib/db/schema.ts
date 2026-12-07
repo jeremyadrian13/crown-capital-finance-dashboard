@@ -120,6 +120,7 @@ export const reportFact = pgTable(
     periodStart: date("period_start").notNull(),
     periodEnd: date("period_end").notNull(),
     accountId: text("account_id").notNull(),
+    section: text("section"), // top-level report group: Income, COGS, Expenses, ... (P&L sign fallback)
     classId: text("class_id"),
     amount: numeric("amount", { precision: 18, scale: 2 }).notNull(),
     syncedAt: ts("synced_at").notNull().defaultNow(),
@@ -164,6 +165,54 @@ export const vendorSpend = pgTable("vendor_spend", {
   period: text("period").notNull(),
   amount: numeric("amount", { precision: 18, scale: 2 }).notNull(),
   txnCount: integer("txn_count"),
+  syncedAt: ts("synced_at").notNull().defaultNow(),
+});
+
+/** Section totals from summary reports (e.g. NetIncome per month), for tie-out checks. */
+export const reportTotal = pgTable(
+  "report_total",
+  {
+    id: serial("id").primaryKey(),
+    syncRunId: integer("sync_run_id").notNull(),
+    realmId: text("realm_id").notNull(),
+    report: text("report").notNull(),
+    section: text("section").notNull(), // QBO row group: NetIncome, TotalAssets, ...
+    periodStart: date("period_start").notNull(),
+    periodEnd: date("period_end").notNull(),
+    amount: numeric("amount", { precision: 18, scale: 2 }).notNull(),
+    syncedAt: ts("synced_at").notNull().defaultNow(),
+  },
+  (t) => [index("report_total_lookup_idx").on(t.realmId, t.report, t.section, t.syncRunId)],
+);
+
+/** GeneralLedger transaction lines (Notes Receivable / Payable activity, cash bridge). */
+export const glLine = pgTable(
+  "gl_line",
+  {
+    id: serial("id").primaryKey(),
+    syncRunId: integer("sync_run_id").notNull(),
+    realmId: text("realm_id").notNull(),
+    accountId: text("account_id").notNull(),
+    txnDate: date("txn_date").notNull(),
+    txnType: text("txn_type"),
+    txnId: text("txn_id"),
+    docNumber: text("doc_number"),
+    party: text("party"),
+    memo: text("memo"),
+    splitAccountId: text("split_account_id"),
+    amount: numeric("amount", { precision: 18, scale: 2 }).notNull(),
+    syncedAt: ts("synced_at").notNull().defaultNow(),
+  },
+  (t) => [index("gl_line_lookup_idx").on(t.realmId, t.accountId, t.syncRunId)],
+);
+
+/** Company preferences that Books Health needs (closing date, fiscal year start). */
+export const companyPref = pgTable("company_pref", {
+  id: serial("id").primaryKey(),
+  syncRunId: integer("sync_run_id").notNull(),
+  realmId: text("realm_id").notNull(),
+  fiscalYearStartMonth: text("fiscal_year_start_month"),
+  bookCloseDate: date("book_close_date"),
   syncedAt: ts("synced_at").notNull().defaultNow(),
 });
 

@@ -9,6 +9,7 @@ import { disconnect, forceExpireAccessToken, getConnection, getValidAccessToken 
 import { query } from "@/lib/qbo/client";
 import { getDb } from "@/lib/db";
 import { qboAccount, syncRun } from "@/lib/db/schema";
+import { syncEntity } from "@/lib/sync/run";
 
 const PAGE = "/settings/quickbooks";
 
@@ -88,4 +89,16 @@ export async function smokeTestAction(form: FormData) {
     params = { entity, error: `Smoke test failed: ${errMsg(e)}` };
   }
   done(params);
+}
+
+/** Full sync for one entity, same job the daily cron runs. */
+export async function syncNowAction(form: FormData) {
+  await requireAdmin();
+  const entity = entityFrom(form);
+  const r = await syncEntity(entity, "manual");
+  if (r.status === "ok") {
+    const unmapped = r.netIncome?.unmapped.length ?? 0;
+    done({ entity, notice: `Sync #${r.runId} finished: ${r.calls} read-only calls, ${r.rows.toLocaleString("en-US")} rows. Net income ties to QuickBooks for all ${r.netIncome?.months.length ?? 0} months${unmapped ? `; ${unmapped} P&L accounts with activity are still unmapped` : ""}.` });
+  }
+  done({ entity, error: `Sync ${r.runId ? `#${r.runId} ` : ""}failed: ${r.error}` });
 }

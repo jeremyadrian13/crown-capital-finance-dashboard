@@ -7,8 +7,9 @@ import { devBypassEmail } from "@/lib/session";
  * routes, and the /legal pages Intuit requires to be public.
  * (The QuickBooks OAuth callback also requires sign-in: the admin's browser
  * is signed in when Intuit sends them back.)
+ * /api/cron/* checks CRON_SECRET itself; Vercel Cron has no session.
  */
-const PUBLIC = [/^\/signin$/, /^\/api\/auth\//, /^\/legal(\/|$)/];
+const PUBLIC = [/^\/signin$/, /^\/api\/auth\//, /^\/api\/cron\//, /^\/legal(\/|$)/];
 
 export default auth((req) => {
   const { pathname, search } = req.nextUrl;

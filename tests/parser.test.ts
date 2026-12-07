@@ -6,6 +6,8 @@ import {
   groupTotal,
   parseAging,
   parseAmount,
+  parseGeneralLedger,
+  quarterRanges,
   parseSummaryReport,
   parseVendorExpenses,
   round2,
@@ -115,5 +117,45 @@ describe("aging and vendor parsers", () => {
     const v = parseVendorExpenses(fixture("VendorExpenses"));
     expect(v.length).toBeGreaterThan(0);
     expect(round2(v.reduce((s, x) => s + x.amount, 0))).toBe(8232.59);
+  });
+});
+
+describe("general ledger parser", () => {
+  it("returns no lines for the sandbox's quiet quarter but reads its columns", () => {
+    expect(parseGeneralLedger(fixture("GeneralLedger"))).toEqual([]);
+  });
+
+  it("tags lines with the nearest account section and skips beginning balances", () => {
+    const base = fixture("GeneralLedger");
+    const blank = () => Array.from({ length: 8 }, () => ({ value: "" }));
+    const line = [
+      { value: "2026-11-03" }, { value: "Deposit", id: "77" }, { value: "1001" }, { value: "Borrower LLC", id: "5" },
+      { value: "Loan payoff" }, { value: "Checking", id: "35" }, { value: "-250000.00" }, { value: "0.00" },
+    ];
+    const report: QboReport = {
+      ...base,
+      Rows: { Row: [{
+        type: "Section",
+        Header: { ColData: [{ value: "Notes Receivable", id: "90" }, ...blank().slice(1)] },
+        Rows: { Row: [
+          { type: "Data", ColData: [{ value: "Beginning Balance" }, ...blank().slice(1, 7), { value: "250000.00" }] },
+          { type: "Section", Header: { ColData: [{ value: "Loan 123 Main", id: "91" }, ...blank().slice(1)] },
+            Rows: { Row: [{ type: "Data", ColData: line }] } },
+        ] },
+      }] },
+    };
+    expect(parseGeneralLedger(report)).toEqual([{
+      accountId: "91", txnDate: "2026-11-03", txnType: "Deposit", txnId: "77", docNumber: "1001",
+      party: "Borrower LLC", memo: "Loan payoff", splitAccountId: "35", amount: -250000,
+    }]);
+  });
+
+  it("splits a date range into calendar quarters", () => {
+    expect(quarterRanges("2025-01-01", "2026-12-07")).toHaveLength(8);
+    expect(quarterRanges("2025-02-15", "2025-07-10")).toEqual([
+      { start: "2025-02-15", end: "2025-03-31" },
+      { start: "2025-04-01", end: "2025-06-30" },
+      { start: "2025-07-01", end: "2025-07-10" },
+    ]);
   });
 });

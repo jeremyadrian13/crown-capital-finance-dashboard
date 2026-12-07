@@ -2,12 +2,13 @@ import { desc } from "drizzle-orm";
 import { PageHeader, Card } from "@/components/ui";
 import { ENTITIES, isEntityKey, getEntity } from "@/lib/entities";
 import { getDb, isDbConfigured } from "@/lib/db";
-import { qboConnection, connectionEvent, qboApiCall } from "@/lib/db/schema";
+import { qboConnection, connectionEvent, qboApiCall, syncRun } from "@/lib/db/schema";
 import { currentUser } from "@/lib/session";
 import { qboEnv } from "@/lib/env";
-import { disconnectAction, forceRefreshAction, smokeTestAction } from "./actions";
+import { disconnectAction, forceRefreshAction, smokeTestAction, syncNowAction } from "./actions";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300; // "Run sync now" runs the full sync in the server action
 
 const CT = "America/Chicago";
 const when = (d: Date | null | undefined) =>
@@ -34,10 +35,11 @@ export default async function QuickBooksSettings({ searchParams }: { searchParam
   }
 
   const db = getDb();
-  const [conns, events, calls] = await Promise.all([
+  const [conns, events, calls, runs] = await Promise.all([
     db.select().from(qboConnection),
     db.select().from(connectionEvent).orderBy(desc(connectionEvent.at)).limit(12),
     db.select().from(qboApiCall).orderBy(desc(qboApiCall.at)).limit(12),
+    db.select().from(syncRun).orderBy(desc(syncRun.id)).limit(12),
   ]);
   const byEntity = new Map(conns.map((c) => [c.entityKey, c]));
   const flashEntity = isEntityKey(sp.entity) ? getEntity(sp.entity).short : null;
@@ -82,7 +84,8 @@ export default async function QuickBooksSettings({ searchParams }: { searchParam
                   )}
                   {c && c.status === "connected" && (
                     <>
-                      <form action={smokeTestAction}><input type="hidden" name="entity" value={e.key} /><button className="btn primary">Test: pull chart of accounts</button></form>
+                      <form action={syncNowAction}><input type="hidden" name="entity" value={e.key} /><button className="btn primary">Run sync now</button></form>
+                      <form action={smokeTestAction}><input type="hidden" name="entity" value={e.key} /><button className="btn">Test: pull chart of accounts</button></form>
                       <form action={forceRefreshAction}><input type="hidden" name="entity" value={e.key} /><button className="btn">Test token refresh</button></form>
                     </>
                   )}
@@ -119,6 +122,23 @@ export default async function QuickBooksSettings({ searchParams }: { searchParam
           ) : <p className="note" style={{ margin: 0 }}>No calls yet.</p>}
         </Card>
       </div>
+
+      <Card title="Sync runs" meta="latest 12 · daily at 4–5 AM CT" sourceLabel="Audit log" source={<code>sync_run</code>}>
+        {runs.length ? (
+          <table className="log"><thead><tr><th>Run</th><th>Started</th><th>Entity</th><th>Trigger</th><th>Status</th><th className="n">Calls</th><th className="n">Rows</th><th>Error</th></tr></thead><tbody>
+            {runs.map((r) => (
+              <tr key={r.id}>
+                <td>#{r.id}</td><td>{when(r.startedAt)}</td>
+                <td>{r.entityKey && isEntityKey(r.entityKey) ? getEntity(r.entityKey).short : "All"}</td>
+                <td>{r.trigger === "smoke_test" ? "chart test" : r.trigger}</td>
+                <td><span className={`chip ${r.status === "ok" ? "ok" : r.status === "failed" ? "bd" : "off"}`}>{r.status}</span></td>
+                <td className="n">{r.calls}</td><td className="n">{r.rows.toLocaleString("en-US")}</td>
+                <td className="w">{r.error ?? ""}</td>
+              </tr>
+            ))}
+          </tbody></table>
+        ) : <p className="note" style={{ margin: 0 }}>No sync runs yet.</p>}
+      </Card>
 
       <Card title="How access works">
         <p className="note" style={{ marginTop: 0 }}>
