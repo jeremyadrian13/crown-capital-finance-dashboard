@@ -1,0 +1,204 @@
+// Loads what the dashboard tabs need from each entity's latest successful sync.
+// Never reads a failed or running sync's rows.
+
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { getDb, isDbConfigured } from "@/lib/db";
+import {
+  accountMap, agingBucket, companyPref, glLine, openItem, qboAccount, qboConnection, reportFact, reportTotal, syncRun, vendorSpend,
+} from "@/lib/db/schema";
+import { defaultEntity, ENTITIES, isEntityKey, type EntityKey } from "@/lib/entities";
+import { resolveMaps, type OwnMap } from "@/lib/accounts";
+import { loadInputs, type InputValues } from "@/lib/inputs";
+import { centralToday, latestOkRun } from "@/lib/sync/run";
+import { buildLedger, combineLedgers, derive, key, lastCompleteMonth, type Ledger, type Series } from "@/lib/fin/model";
+
+export type Scope = EntityKey | "all";
+export const SCOPE_COOKIE = "ccr_entity";
+/** Data older than this shows the stale banner (HANDOFF: 24h; +2h slack for the daily cron's start jitter). */
+export const STALE_MS = 26 * 3600_000;
+
+export const isScope = (v: unknown): v is Scope => v === "all" || isEntityKey(v);
+
+/** The entity selector's current value (cookie), defaulting to the default entity. */
+export const currentScope = cache(async (): Promise<Scope> => {
+  const v = (await cookies()).get(SCOPE_COOKIE)?.value;
+  return isScope(v) ? v : defaultEntity().key;
+});
+
+export const scopeLabel = (s: Scope) => (s === "all" ? "Consolidated" : ENTITIES.find((e) => e.key === s)!.short);
+
+export type BankAccount = { accountId: string; name: string; balance: number; entity: EntityKey };
+export type AgingRow = { entity: EntityKey; kind: string; partyName: string | null; bucket: string; amount: number };
+export type OpenItemRow = { entity: EntityKey; kind: string; txnId: string; docNumber: string | null; party: string | null; dueDate: string | null; balance: number; memo: string | null };
+export type VendorRow = { entity: EntityKey; vendorId: string; vendorName: string; is1099: boolean; period: string; amount: number };
+export type AccountRow = { entity: EntityKey; accountId: string; name: string; accountType: string | null; active: boolean; currentBalance: number | null };
+
+export type EntityData = {
+  entity: EntityKey;
+  realmId: string;
+  companyName: string | null;
+  runId: number;
+  syncedAt: Date;
+  ledger: Ledger;
+  ledgerNoIc: Ledger;
+  qboNi: Map<string, number>;
+  bsTotals: { section: string; periodStart: string; amount: number }[];
+  accounts: AccountRow[];
+  unmappedWithActivity: number;
+  mappedNiOk: boolean;
+  aging: AgingRow[];
+  openItems: OpenItemRow[];
+  vendors: VendorRow[];
+  bookCloseDate: string | null;
+  inputs: InputValues;
+  /** P&L amount per account for this calendar year's complete months (uncategorized checks). */
+  plYtd: Map<string, number>;
+};
+
+export type FinData = {
+  scope: Scope;
+  label: string;
+  today: string;
+  months: string[];
+  asOf: number;
+  ledger: Ledger;
+  s: Series;
+  entities: EntityData[];
+  /** Entities in scope that are connected but have no successful sync yet. */
+  missing: EntityKey[];
+  lastSync: { at: Date; status: string } | null;
+  stale: boolean;
+};
+
+const num = (v: string | number | null) => (v === null ? null : Number(v));
+
+async function loadEntity(entity: EntityKey, year: number): Promise<EntityData | null> {
+  const db = getDb();
+  const [conn] = await db.select().from(qboConnection).where(eq(qboConnection.entityKey, entity));
+  if (!conn) return null;
+  const runId = await latestOkRun(entity);
+  if (!runId) return null;
+  const realmId = conn.realmId;
+  const [run] = await db.select().from(syncRun).where(eq(syncRun.id, runId));
+
+  const [facts, totals, accts, maps, aging, items, vendors, prefs, inputs] = await Promise.all([
+    db.select({ report: reportFact.report, accountId: reportFact.accountId, periodStart: reportFact.periodStart, amount: reportFact.amount, section: reportFact.section })
+      .from(reportFact).where(and(eq(reportFact.syncRunId, runId), eq(reportFact.realmId, realmId))),
+    db.select().from(reportTotal).where(and(eq(reportTotal.syncRunId, runId), eq(reportTotal.realmId, realmId))),
+    db.select().from(qboAccount).where(eq(qboAccount.realmId, realmId)),
+    db.select().from(accountMap).where(eq(accountMap.realmId, realmId)),
+    db.select().from(agingBucket).where(and(eq(agingBucket.syncRunId, runId), eq(agingBucket.realmId, realmId))),
+    db.select().from(openItem).where(and(eq(openItem.syncRunId, runId), eq(openItem.realmId, realmId))),
+    db.select().from(vendorSpend).where(and(eq(vendorSpend.syncRunId, runId), eq(vendorSpend.realmId, realmId))),
+    db.select().from(companyPref).where(and(eq(companyPref.syncRunId, runId), eq(companyPref.realmId, realmId))).orderBy(desc(companyPref.id)).limit(1),
+    loadInputs(entity, year),
+  ]);
+
+  const own = new Map<string, OwnMap>(maps.map((m) => [m.accountId, { group: m.dashboardGroup, line: m.dashboardLine, sign: m.sign, isIntercompany: m.isIntercompany }]));
+  const accounts = accts.map((a) => ({ accountId: a.accountId, name: a.name, accountType: a.accountType, accountSubtype: a.accountSubtype, parentAccountId: a.parentAccountId }));
+  const resolved = resolveMaps(accounts, own);
+  const nrIds = [...resolved].filter(([, m]) => key(m.group, m.line) === key("assets", "Notes receivable — loans")).map(([id]) => id);
+  const gl = nrIds.length
+    ? await db.select({ accountId: glLine.accountId, txnDate: glLine.txnDate, amount: glLine.amount }).from(glLine)
+        .where(and(eq(glLine.syncRunId, runId), eq(glLine.realmId, realmId), inArray(glLine.accountId, nrIds)))
+    : [];
+
+  const plTotals = totals.filter((t) => t.report === "ProfitAndLoss");
+  const months = [...new Set(plTotals.map((t) => t.periodStart))].sort();
+  const toFact = (f: (typeof facts)[number]) => ({ accountId: f.accountId, periodStart: f.periodStart, amount: Number(f.amount), section: f.section });
+  const input = {
+    months,
+    pl: facts.filter((f) => f.report === "ProfitAndLoss").map(toFact),
+    bs: facts.filter((f) => f.report === "BalanceSheet").map(toFact),
+    cfTotals: totals.filter((t) => t.report === "CashFlow").map((t) => ({ section: t.section, periodStart: t.periodStart, amount: Number(t.amount) })),
+    accounts,
+    maps: resolved,
+    gl: gl.map((g) => ({ ...g, amount: Number(g.amount) })),
+  };
+  const ledger = buildLedger(input);
+  const qboNi = new Map(plTotals.filter((t) => t.section === "NetIncome").map((t) => [t.periodStart, Number(t.amount)]));
+  const s = derive(ledger);
+  const mappedNiOk = months.every((m, i) => Math.abs(s.ni[i] - (qboNi.get(m) ?? 0)) < 0.005);
+  const cut = lastCompleteMonth(months, centralToday());
+  const yStart = `${months[cut].slice(0, 4)}-01-01`;
+  const plYtd = new Map<string, number>();
+  for (const x of input.pl) if (x.periodStart >= yStart && x.periodStart <= months[cut]) plYtd.set(x.accountId, (plYtd.get(x.accountId) ?? 0) + x.amount);
+  const active = new Set(input.pl.concat(input.bs).map((f) => f.accountId));
+  const unmappedWithActivity = accounts.filter((a) => active.has(a.accountId) && !resolved.has(a.accountId)).length;
+
+  return {
+    entity, realmId, companyName: conn.companyName, runId, syncedAt: run.finishedAt ?? run.startedAt,
+    ledger, ledgerNoIc: buildLedger(input, { excludeIntercompany: true }), qboNi,
+    bsTotals: totals.filter((t) => t.report === "BalanceSheet").map((t) => ({ section: t.section, periodStart: t.periodStart, amount: Number(t.amount) })),
+    accounts: accts.map((a) => ({ entity, accountId: a.accountId, name: a.name, accountType: a.accountType, active: a.active, currentBalance: num(a.currentBalance) })),
+    unmappedWithActivity, mappedNiOk,
+    aging: aging.map((a) => ({ entity, kind: a.kind, partyName: a.partyName, bucket: a.bucket, amount: Number(a.amount) })),
+    openItems: items.map((o) => ({ entity, kind: o.kind, txnId: o.txnId, docNumber: o.docNumber, party: o.party, dueDate: o.dueDate, balance: Number(o.balance), memo: o.memo })),
+    vendors: vendors.map((v) => ({ entity, vendorId: v.vendorId, vendorName: v.vendorName, is1099: v.is1099, period: v.period, amount: Number(v.amount) })),
+    bookCloseDate: prefs[0]?.bookCloseDate ?? null,
+    inputs, plYtd,
+  };
+}
+
+export const loadFin = cache(async (scope: Scope): Promise<FinData | null> => {
+  if (!isDbConfigured()) return null;
+  const today = centralToday();
+  const year = Number(today.slice(0, 4));
+  const keys = scope === "all" ? ENTITIES.map((e) => e.key) : [scope];
+  const loaded = await Promise.all(keys.map((k) => loadEntity(k, year)));
+  const entities = loaded.filter((x): x is EntityData => !!x);
+  const conns = await getDb().select({ entityKey: qboConnection.entityKey }).from(qboConnection);
+  const connected = new Set(conns.map((c) => c.entityKey));
+  const missing = keys.filter((k) => connected.has(k) && !entities.some((e) => e.entity === k));
+
+  const [last] = await getDb().select().from(syncRun).where(inArray(syncRun.trigger, ["cron", "manual"])).orderBy(desc(syncRun.id)).limit(1);
+  const lastSync = last ? { at: last.finishedAt ?? last.startedAt, status: last.status } : null;
+  if (!entities.length) return null;
+
+  // Align on the newest entity's window; older snapshots simply contribute fewer months.
+  const months = entities.map((e) => e.ledger.months).sort((a, b) => (a.at(-1)! < b.at(-1)! ? 1 : -1))[0];
+  const ledger = scope === "all"
+    ? combineLedgers(entities.map((e) => realign(e.ledgerNoIc, months)))!
+    : realign(entities[0].ledger, months);
+  const oldest = Math.min(...entities.map((e) => e.syncedAt.getTime()));
+  return {
+    scope, label: scopeLabel(scope), today, months, asOf: lastCompleteMonth(months, today), ledger, s: derive(ledger), entities, missing, lastSync,
+    stale: Date.now() - oldest > STALE_MS || lastSync?.status === "failed",
+  };
+});
+
+/** Re-indexes a ledger onto `months` (missing months become 0). */
+function realign(l: Ledger, months: string[]): Ledger {
+  if (l.months.join() === months.join()) return l;
+  const pos = months.map((m) => l.months.indexOf(m));
+  const pick = (a: number[]) => pos.map((p) => (p < 0 ? 0 : a[p]));
+  const map = (o: Record<string, number[]>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, pick(v)]));
+  return { months, pl: map(l.pl), bs: map(l.bs), cf: map(l.cf), funded: pick(l.funded), repaid: pick(l.repaid), distributions: pick(l.distributions), members: l.members };
+}
+
+/** Cheap freshness check for the layout banner (no report rows loaded). */
+export const freshness = cache(async (scope: Scope): Promise<{ stale: boolean; failed: boolean; oldest: Date | null; lastAt: Date | null } | null> => {
+  if (!isDbConfigured()) return null;
+  try {
+    const keys = scope === "all" ? ENTITIES.map((e) => e.key) : [scope];
+    const db = getDb();
+    const conns = await db.select({ entityKey: qboConnection.entityKey }).from(qboConnection);
+    const inScope = keys.filter((k) => conns.some((c) => c.entityKey === k));
+    if (!inScope.length) return null;
+    const times: number[] = [];
+    for (const k of inScope) {
+      const id = await latestOkRun(k);
+      if (!id) continue;
+      const [r] = await db.select().from(syncRun).where(eq(syncRun.id, id));
+      times.push((r.finishedAt ?? r.startedAt).getTime());
+    }
+    const [last] = await db.select().from(syncRun).where(inArray(syncRun.trigger, ["cron", "manual"])).orderBy(desc(syncRun.id)).limit(1);
+    const failed = last?.status === "failed";
+    const oldest = times.length ? new Date(Math.min(...times)) : null;
+    return { failed, oldest, lastAt: last ? last.finishedAt ?? last.startedAt : null, stale: failed || !oldest || Date.now() - oldest.getTime() > STALE_MS };
+  } catch {
+    return null;
+  }
+});

@@ -1,7 +1,7 @@
 /**
  * The nine dashboard tabs (HANDOFF §1, prototype/index.html).
- * `cards` lists what Phase 3 will build on each tab and the QuickBooks source
- * behind it. Shown as the placeholder until then.
+ * `cards` lists the cards on each tab and the QuickBooks source
+ * behind it (reference; the pages live in app/(dash)/<slug>/page.tsx).
  */
 export type Tab = {
   slug: string; // "" = overview

@@ -113,3 +113,21 @@ Small departures from HANDOFF.md made during the build, and why:
 | Chart of accounts | Includes inactive accounts | Historical facts can point at accounts that were since made inactive. |
 | Manual input keys | `loc_limit`, `loc_rate`, `min_cash`, `tax_treatment`, `tax_rate`, `budget_<year>` (per entity) | Budget lines follow the prototype card: revenue, opex, net income, origination points. |
 
+
+## Phase 3 implementation notes (Dec 7, 2026)
+
+| Item | Choice | Why / follow-up |
+|---|---|---|
+| Sync window | 25 months: 24 complete months plus the current partial month (GL = 9 calls) | Tabs report on the **last complete month**; the partial month only feeds live balances. |
+| Entity selector | Cookie `ccr_entity` (resources / fund / reit / all), set via `/api/entity`, same-site redirects only | Applies to every tab; Settings pages keep their own `?entity=`. Default = `DEFAULT_ENTITY` (Resources, pending David). |
+| Consolidated | Sum of each entity's ledger with `is_intercompany` accounts dropped | True eliminations (matching both sides) need David's intercompany list. |
+| Stale banner | Shown when the oldest in-scope sync is > 26h old or the latest cron/manual run failed | HANDOFF says 24h; +2h covers the daily cron's start jitter so it doesn't flash every morning. |
+| Data read path | `lib/fin/load.ts` reads only each entity's `latestOkRun`; `lib/fin/model.ts` builds mapped monthly lines | Unmapped accounts fall back to suggestions / their QBO section, so totals always tie to QuickBooks. |
+| Loans funded / repaid | GL lines on accounts mapped to "Notes receivable — loans" (debits = funded) | Needs loan sub-accounts mapped to that line in production. |
+| Distributions | Monthly change in Equity accounts named like "distribution" or "draw" | Confirm the real account names with David. |
+| Cash bridge | Opening cash → NI, working capital (CFO − NI), funded, repaid, investor notes Δ, LOC Δ, distributions, "Other" plug → closing | The plug keeps the bridge closed; large "Other" values mean a mapping gap. |
+| 13-week forecast | Open invoices and bills by due date (overdue and undated in week 1), starting from bank balances at last sync | Recurring payroll, investor interest and new fundings aren't modeled yet (Phase 4 candidate). |
+| Bank reconciliation dates | Not shown | The Accounting API doesn't expose them; Books Health lists it as a manual check. |
+| Tax estimates | Per entity: quarter net income × `tax_rate`; REIT on undistributed income; C-corp/REIT due Dec 15 for Q4 | Paid status can't be read from QuickBooks; tax type per entity pending David. |
+| 1099 threshold | $2,000 for 2026 payments | Confirm with the CPA. W-9 status isn't in QuickBooks; investor 1099-INT comes from Lendr (Phase 4). |
+| Budget | Sum of each in-scope entity's `budget_<year>` for the YTD months | Empty state until a budget is entered. |

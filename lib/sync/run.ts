@@ -37,7 +37,8 @@ export type EntitySyncResult = {
   netIncome?: NetIncomeCheck;
 };
 
-export const MONTHS = 24;
+/** 24 complete months plus the current partial month. */
+export const MONTHS = 25;
 const PAGE = 1000;
 const CHUNK = 500;
 const BASIS = "Accrual";

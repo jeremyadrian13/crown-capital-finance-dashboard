@@ -35,9 +35,9 @@ function fakeIntuit(overrides: { status429Once?: boolean } = {}) {
 }
 
 describe("sync window helpers", () => {
-  it("starts 24 months back on the first of the month", () => {
-    expect(windowStart("2026-12-07")).toBe("2025-01-01");
-    expect(windowStart("2026-01-31")).toBe("2024-02-01");
+  it("covers 24 complete months plus the current one", () => {
+    expect(windowStart("2026-12-07")).toBe("2024-12-01");
+    expect(windowStart("2026-01-31")).toBe("2024-01-01");
   });
   it("uses Central time for today", () => {
     expect(centralToday(new Date("2026-12-08T03:00:00Z"))).toBe("2026-12-07");
@@ -66,7 +66,7 @@ describe("syncEntity", () => {
     expect(res.netIncome?.ok).toBe(true);
 
     const paths = fetchMock.mock.calls.map(([u]) => (u as URL).pathname.split("/").slice(4).join("/"));
-    expect(paths.filter((p) => p === "reports/GeneralLedger")).toHaveLength(8);
+    expect(paths.filter((p) => p === "reports/GeneralLedger")).toHaveLength(9); // Dec 2024 + 8 full quarters
     for (const r of ["ProfitAndLoss", "BalanceSheet", "CashFlow", "AgedReceivables", "AgedPayables", "VendorExpenses"]) {
       expect(paths).toContain(`reports/${r}`);
     }
@@ -87,7 +87,7 @@ describe("syncEntity", () => {
     expect(await count(vendorSpend)).toBeGreaterThan(0);
     expect(await count(openItem)).toBe(25);
     expect(await count(companyPref)).toBe(1);
-    expect(await count(glLine)).toBeGreaterThan(400); // the fake serves the same quarter 8 times
+    expect(await count(glLine)).toBeGreaterThan(400); // the fake serves the same quarter 9 times
     expect((await db.select().from(qboAccount)).length).toBe(89);
 
     const pl = await db.select().from(reportFact).where(and(eq(reportFact.report, "ProfitAndLoss"), eq(reportFact.accountId, "45")));

@@ -2,7 +2,9 @@ import Link from "next/link";
 import { desc } from "drizzle-orm";
 import { getDb, isDbConfigured } from "@/lib/db";
 import { qboConnection, syncRun } from "@/lib/db/schema";
-import { defaultEntity, ENTITIES } from "@/lib/entities";
+import { ENTITIES } from "@/lib/entities";
+import { currentScope } from "@/lib/fin/load";
+import { EntityMenu } from "./EntityMenu";
 import { signOut } from "@/auth";
 import { devBypassEmail, type AppUser } from "@/lib/session";
 import { CrownMark } from "./CrownMark";
@@ -29,7 +31,7 @@ async function status(): Promise<{ dot: string; text: string }> {
 }
 
 export async function TopBar({ user }: { user: AppUser }) {
-  const s = await status();
+  const [s, scope] = await Promise.all([status(), currentScope()]);
   return (
     <header className="top">
       <Link href="/" className="brand" aria-label="Crown Capital Finance, home">
@@ -39,8 +41,7 @@ export async function TopBar({ user }: { user: AppUser }) {
         </div>
       </Link>
       <div className="meta">
-        {/* Entity selector + Consolidated arrive with the sync (Phase 2–3). */}
-        <span className="pill" title="Default entity (assumed; pending David)">Entity · {defaultEntity().short}</span>
+        <EntityMenu current={scope} options={[...ENTITIES.map((e) => ({ key: e.key, label: e.short })), { key: "all", label: "Consolidated" }]} />
         <span className="pill">Accrual basis</span>
         <Link href="/settings/quickbooks" className="pill">
           <span className={`dot ${s.dot}`} />

@@ -4,7 +4,7 @@ Internal finance dashboard for Crown Capital Resources. It reads accounting data
 
 - Spec: [`docs/handoff/HANDOFF.md`](docs/handoff/HANDOFF.md) (from David) and [`docs/handoff/prototype.html`](docs/handoff/prototype.html)
 - Decisions and open questions: [`docs/decisions.md`](docs/decisions.md)
-- **Status: Phase 2 (daily sync and account mapping, sandbox).** The nine tabs are placeholders until Phase 3.
+- **Status: Phase 3 (all nine dashboard tabs on synced data, sandbox).** Entity selector with Consolidated; production keys pending.
 
 ## Stack
 

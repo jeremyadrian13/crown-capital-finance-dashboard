@@ -61,10 +61,16 @@ Built: report parsers (`lib/qbo/parse.ts`), the sync job (`lib/sync/run.ts`), `/
 - [x] All three sandboxes mapped (suggestions applied: 60 own mappings + 30 inherited each); re-sync passes the net income check for all three, 24/24 months, 0 unmapped (runs #13–15, local)
 - [x] Merged to main (`a6cf08d`); production registers the cron (`0 10 * * *`). Triggered once with `vercel crons run /api/cron/sync`: runs #19–21 (trigger `cron`) ok, 60/60 GET → 200, net income check passed. It passes Deployment Protection with the real secret
 
-**Rules for later phases:** read synced data only from the entity's `latestOkRun`. `report_fact.account_id` may be a synthetic ID (`__net_income`); GL lines may carry `__not_specified`.
+**Rules for later phases:** read synced data only from the entity's `latestOkRun` (use `loadFin`). `report_fact.account_id` may be a synthetic ID (`__net_income`); GL lines may carry `__not_specified`.
 
-### Phase 3: dashboard tabs (needs production keys)
-Per HANDOFF §8 and the prototype. Adds an entity selector plus Consolidated.
+### Phase 3: dashboard tabs, BUILT (sandbox, Dec 7, 2026)
+Built: entity selector (cookie, `/api/entity`) with Consolidated, last-synced stamp and stale-data banner, `lib/fin/` (loader, mapped ledger model, view rules), SVG charts ported from the prototype (`lib/charts.ts`, `<Fig>`), and all nine tabs as real pages under `app/(dash)/<slug>/`. Overview has MTD/QTD/YTD/TTM (`?p=`), P&L has $/% (`?u=pct`), headlines are generated from the data. 95 tests pass and `next build` is clean. Notes in decisions.md "Phase 3 implementation notes".
+
+**Verification checklist:**
+- [x] All nine tabs render on sandbox data for each entity and Consolidated at 1440 and 1920px (local)
+- [x] Model ties to QuickBooks on fixtures: NI every month, total assets, A − L − E = 0
+- [ ] Preview deployment check (ask before pushing)
+- [ ] Production keys approved; re-check every tab on real books with David (distribution and loan account names, intercompany list)
 
 ## Pending: ask David (see docs/decisions.md for the full table)
 Servicing Dashboard sign-in method · tax type per entity · which entity carries the LOC and its limit · minimum-cash policy · default entity · intercompany accounts · privacy and terms wording · official crown SVG.
