@@ -49,13 +49,19 @@ Built: app shell and 9 placeholder tabs, Entra sign-in and the proxy gate, schem
 - [x] On `/settings/quickbooks`, for each entity: connect, run "Test: pull chart of accounts", run "Test token refresh", disconnect and reconnect. Passed for all three locally and on the `phase1-preview` deployment: 89 accounts per company, refresh recovered, revoke + reconnect OK, every QBO call a GET (15/15 returned 200)
 - [x] Vercel Deployment Protection on for previews. Vercel Authentication covers all deployments except custom domains (verified via the Vercel API), Dec 7, 2026
 
-### Phase 2: sync and mapping (NOT STARTED; get the developer's OK first)
-- `/api/cron/sync`, protected by `CRON_SECRET`, plus a daily cron in `vercel.json`. Loop over connected entities and pull every dataset in HANDOFF §3.6. Skip `BudgetVsActuals`, since there's no budget.
-- A recursive report parser flattens P&L, Balance Sheet and Cash Flow to `{account_id, period, amount}` by **account ID** (`ColData[0].id`).
-- Page GeneralLedger by quarter. Back off on 429 (`RetryableError`).
-- `/settings/accounts` mapping screen (admin), including the intercompany flag. Unmapped accounts with activity become a Books Health warning.
-- Assert that mapped net income equals QBO net income for every month and entity.
-- Settings screen for `manual_input` (LOC limit, min cash, tax rate, budget) per entity.
+### Phase 2: sync and mapping, BUILT (sandbox, Dec 7, 2026; preview verification pending)
+Built: report parsers (`lib/qbo/parse.ts`), the sync job (`lib/sync/run.ts`), `/api/cron/sync` + daily cron in `vercel.json`, Run sync now, net income tie-out that fails the run, `/settings/accounts` mapping (parent roll-up, intercompany flag, suggestions), `/settings/inputs`, Books Health warnings. Migration `0001_sync_snapshots` adds `report_total`, `gl_line`, `company_pref` and `report_fact.section`. 82 tests pass and `next build` is clean.
+
+**Verification checklist:**
+- [x] Parser flattens P&L / BS / CF by account ID, tested on real sandbox reports (section totals, P&L net income, BS balance and CF net income all tie)
+- [x] Sync pulls every HANDOFF §3.6 dataset except `BudgetVsActuals`; `sync_run` logged. Run locally against all three sandboxes: 20 calls each, 60/60 GET → 200, net income ties for 24/24 months
+- [x] `/settings/accounts` mapping screen; a flipped sign is caught by the net income check (tested on Resources)
+- [x] `/settings/inputs` saves, validates and clears per entity
+- [ ] Sync on a preview deployment for all three entities (needs `CRON_SECRET` in Vercel and a push)
+- [ ] Map Fund and REIT accounts; net income check passes for all three
+- [ ] After merge to main: the first scheduled cron run succeeds in production
+
+**Rules for later phases:** read synced data only from the entity's `latestOkRun`. `report_fact.account_id` may be a synthetic ID (`__net_income`); GL lines may carry `__not_specified`.
 
 ### Phase 3: dashboard tabs (needs production keys)
 Per HANDOFF §8 and the prototype. Adds an entity selector plus Consolidated.

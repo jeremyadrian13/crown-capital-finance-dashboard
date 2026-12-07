@@ -4,7 +4,7 @@ Internal finance dashboard for Crown Capital Resources. It reads accounting data
 
 - Spec: [`docs/handoff/HANDOFF.md`](docs/handoff/HANDOFF.md) (from David) and [`docs/handoff/prototype.html`](docs/handoff/prototype.html)
 - Decisions and open questions: [`docs/decisions.md`](docs/decisions.md)
-- **Status: Phase 1 (connection and plumbing, sandbox).** The nine tabs are placeholders until Phase 3.
+- **Status: Phase 2 (daily sync and account mapping, sandbox).** The nine tabs are placeholders until Phase 3.
 
 ## Stack
 
@@ -21,7 +21,7 @@ Every API call is logged to `qbo_api_call`, and every connect, refresh and disco
 ## First-time setup
 
 1. **Neon:** In Vercel → Storage → Marketplace → Neon, create a database and link it to this project. That sets `DATABASE_URL`.
-2. **Migrations:** `DATABASE_URL=… npm run db:migrate` (applies `drizzle/0000_init.sql`).
+2. **Migrations:** `DATABASE_URL=… npm run db:migrate` (applies everything in `drizzle/`).
 3. **Entra ID app registration** (Azure portal → App registrations):
    - Single tenant (Crown Capital only).
    - Redirect URIs (Web): `http://localhost:3000/api/auth/callback/microsoft-entra-id` and `https://financials.crowncapitalresources.com/api/auth/callback/microsoft-entra-id`. Add the Vercel preview domain if you use one.
@@ -32,6 +32,7 @@ Every API call is logged to `qbo_api_call`, and every connect, refresh and disco
    - Preview and Development use **sandbox** keys and `QBO_ENV=sandbox`.
    - `ADMIN_EMAILS` should include Jeremy (the QuickBooks admin who approves connections).
 6. **Deployment Protection:** turn on Vercel Authentication for preview deployments.
+7. **Cron:** set `CRON_SECRET` (any long random string) in Production. Vercel Cron sends it as a bearer token to `/api/cron/sync` daily at 10:00 UTC (`vercel.json`). Crons only run on the production deployment.
 
 ## Run locally
 
@@ -52,13 +53,22 @@ On **Settings → QuickBooks** (`/settings/quickbooks`), signed in as an admin:
 3. **Test token refresh.** Force-expires the access token, then confirms the refresh recovers and the new refresh token is saved.
 4. **Disconnect.** Revokes at Intuit and deletes the stored tokens.
 
+## Phase 2: sync and mapping
+
+- **Sync** (`lib/sync/run.ts`): one `sync_run` per entity, about 20 read-only calls each. It pulls the chart of accounts (inactive accounts too), 24 months of monthly P&L, balance sheet and cash flow, AR/AP aging, the general ledger one quarter at a time, vendor spend for last year and this year, open invoices and bills, vendors and preferences. 429 and 5xx responses are retried with backoff. Every stored row carries the run's `sync_run_id`; the last 7 runs per entity are kept.
+- **Net income check:** a run fails unless mapped net income equals QuickBooks' net income for every month. Dashboard reads use the latest successful run (`latestOkRun`).
+- **Run it:** daily cron, or **Run sync now** on `/settings/quickbooks`.
+- **Account mapping** (`/settings/accounts`): every account gets a dashboard line (HANDOFF §5), a sign and an intercompany flag. Sub-accounts inherit their parent's line, so per-loan sub-accounts roll up. "Apply suggestions" pre-fills lines from the account type and name for review. Unmapped accounts with activity show on Books Health.
+- **Manual inputs** (`/settings/inputs`): LOC limit and rate, minimum cash, tax treatment and blended rate, and the monthly budget, per entity. Blank values fall back to the labeled placeholders ($4.0M LOC, $750K minimum cash).
+- **Parser fixtures:** `tests/fixtures/qbo/` holds real sandbox report JSON. Refresh with `npx tsx --env-file=.env.local scripts/capture-fixtures.ts [entity]` (sandbox only; Intuit user IDs are scrubbed because the repo is public).
+
 ## Scripts
 
 | Command | What it does |
 |---|---|
 | `npm run check:readonly` | QuickBooks read-only guard |
 | `npm run typecheck` | TypeScript |
-| `npm test` | Unit tests: encryption, SELECT guard, GET-only client, token refresh/force-expire/race/lapse, disconnect, CI guard |
+| `npm test` | Unit tests: encryption, SELECT guard, GET-only client, token refresh/force-expire/race/lapse, disconnect, CI guard, report parsers, sync job, cron auth, net income check, mapping, manual inputs |
 | `npm run build` | Production build |
 | `npm run ci` | All of the above, in order |
 | `npm run db:generate` / `db:migrate` | Drizzle migrations |
@@ -66,12 +76,18 @@ On **Settings → QuickBooks** (`/settings/quickbooks`), signed in as an admin:
 ## Layout
 
 ```
-app/(dash)/            signed-in pages: 9 tabs (placeholders) + settings/quickbooks
-app/api/qbo/           connect + callback (OAuth); disconnect/tests are server actions
+app/(dash)/            signed-in pages: 9 tabs (placeholders) + settings/{quickbooks,accounts,inputs}
+app/api/qbo/           connect + callback (OAuth); disconnect/tests/sync-now are server actions
+app/api/cron/sync      daily sync (CRON_SECRET bearer)
 app/signin, app/legal  public pages (legal wording is a placeholder)
 lib/qbo/client.ts      THE read-only QuickBooks client
 lib/qbo/oauth.ts       Intuit OAuth endpoints only
 lib/qbo/tokens.ts      encrypted storage, row-locked refresh, disconnect
+lib/qbo/parse.ts       pure report parsers (P&L/BS/CF by account ID, aging, vendors, ledger)
+lib/sync/run.ts        the sync job, snapshot pruning, latestOkRun
+lib/accounts.ts        dashboard lines, suggestions, parent roll-up, net income check
+lib/mapping.ts         mapping screen / Books Health loader
+lib/inputs.ts          manual_input keys, parsers, placeholders
 lib/db/schema.ts       all tables (HANDOFF §4 + multi-entity changes)
 proxy.ts               sign-in gate (Next 16's name for middleware)
 scripts/check-qbo-readonly.mjs

@@ -97,3 +97,19 @@ Small departures from HANDOFF.md made during the build, and why:
 | Redirect URIs | localhost + production domain | Also the `phase1-preview` branch alias (Entra, Intuit, `QBO_REDIRECT_URI` scoped to that branch) | Each new preview branch needs its URI registered, or test on `phase1-preview`. |
 | Entra client secret | — | Rotated once during setup after a value was exposed in a tool log; current secret expires Dec 2028 | Calendar the renewal. |
 | Local testing | — | `DEV_AUTH_BYPASS_EMAIL` in `.env.development.local` (gitignored) for in-app browser testing | Never set it on Vercel (the code ignores it there anyway). |
+
+## Phase 2 implementation notes (Dec 7, 2026)
+
+| Item | Choice | Why / follow-up |
+|---|---|---|
+| Sync schedule | Daily at 10:00 UTC (4–5 AM CT) via Vercel Cron | Hobby plan allows one run a day; enough for books that close monthly. |
+| Window | 24 months, monthly columns, Accrual | HANDOFF §3.6. The latest balance sheet column is month-to-date. |
+| General ledger | One call per calendar quarter over the window (8 calls) | Report size cap. Parent accounts appear by name only in the GL, so they are resolved via `FullyQualifiedName`. |
+| Vendor spend | Last calendar year + this year to date | 1099 prep in January needs last year. |
+| Parent accounts | Report header amounts are stored as the parent's own facts | Summary = parent's own postings + children; nothing is lost or counted twice. |
+| ID-less rows | Balance sheet / cash flow "Net Income" → `__net_income`; GL "Not Specified" → `__not_specified`; vendor-less spend → `__no_vendor` | Every stored fact has an ID. Zero-amount GL link lines are skipped. |
+| Net income check | Mapped NI = Σ amount × sign × group direction; unmapped P&L accounts fall back to their QBO section | A run fails on any month off by ≥ half a cent. Unmapped accounts are a Books Health warning, not a failure. |
+| Snapshot retention | Keep rows for the last 7 sync runs per entity; `sync_run` rows are kept forever | Neon free plan storage. Revisit for "what changed after close" history in Phase 4. |
+| Chart of accounts | Includes inactive accounts | Historical facts can point at accounts that were since made inactive. |
+| Manual input keys | `loc_limit`, `loc_rate`, `min_cash`, `tax_treatment`, `tax_rate`, `budget_<year>` (per entity) | Budget lines follow the prototype card: revenue, opex, net income, origination points. |
+
