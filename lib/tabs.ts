@@ -33,8 +33,6 @@ export const TABS: Tab[] = [
     cards: [["Lending capacity", "cash + undrawn LOC − minimum cash"], ["What-if: new loans and rates", "derived from TTM actuals"], ["Rate sensitivity", "derived"], ["Breakeven book", "operating expense ÷ net interest margin"], ["13-week cash outlook with run rate", "open Invoice + Bill + 3-month run rate"]] },
   { slug: "balance", label: "Balance Sheet", audience: "Accountant + lenders/investors", question: "Condensed balance sheet, leverage and liquidity ratios, funding structure",
     cards: [["Condensed balance sheet", "BalanceSheet summarize_column_by=Month"], ["Funding structure", "BalanceSheet"], ["Loan book, investor notes and equity", "BalanceSheet monthly"]] },
-  { slug: "arap", label: "AR & AP", audience: "Ops", question: "AR/AP aging, oldest invoices, bills due in the next 14 days",
-    cards: [["Receivables aging", "AgedReceivables"], ["Payables aging", "AgedPayables"], ["Oldest open invoices", "Invoice where Balance > 0"], ["Bills due next 14 days", "Bill where Balance > 0"]] },
   { slug: "expenses", label: "Expenses", audience: "Owners + accountant", question: "Opex by category vs last year, anomaly check vs 3-month average, top vendors",
     cards: [["Operating expense by category", "ProfitAndLoss expense accounts, mapped"], ["This month vs 3-month average", "derived"], ["Monthly operating expense", "ProfitAndLoss monthly"], ["Top vendors", "VendorExpenses + Vendor.Vendor1099"]] },
   { slug: "tax", label: "Tax & Owners", audience: "Owners + CPA", question: "Estimated tax reserve, quarterly estimates, distributions vs earnings, 1099 readiness",

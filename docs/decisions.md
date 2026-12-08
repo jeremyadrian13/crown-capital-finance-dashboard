@@ -171,3 +171,4 @@ Five tabs added after Overview/Lending/Cash, all computed from synced QuickBooks
 - Partner distributions: Resources equity accounts named distribution/draw, attributed by payee, else memo ("J Smith"); lines naming no owner are shown as "not tagged", never guessed. Paid-to-the-Fund lines are flagged. Reversing journal entries reduce the total.
 - Fund investment: equity accounts in the Income Fund named for each owner (last name + first name or initial, so a relative with the same surname isn't matched); balances from the BalanceSheet, money in/out from the GeneralLedger.
 - 15 tabs: tab padding tightens below 1700px so all fit at 1440px.
+- AR & AP tab removed at Jeremy's request (Dec 8, 2026). Aging and open items are still synced; the Overview alert for receivables over 60 days stays, without a link.

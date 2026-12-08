@@ -77,7 +77,7 @@ export function alerts(f: FinData): Alert[] {
   const ar60t = sumBy(ar60, (a) => a.amount);
   if (ar60t >= 1) {
     const n = new Set(ar60.map((a) => `${a.entity}|${a.partyName}`)).size;
-    out.push({ level: "r", title: `${m(ar60t)} of receivables are more than 60 days old`, detail: `${n} customer${n === 1 ? "" : "s"}; see Receivables & Payables.`, href: "/arap" });
+    out.push({ level: "r", title: `${m(ar60t)} of receivables are more than 60 days old`, detail: `${n} customer${n === 1 ? "" : "s"}; see AR aging in QuickBooks.` });
   }
   // Cash below the minimum.
   const inp = scopeInputs(f);
