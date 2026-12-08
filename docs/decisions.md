@@ -15,7 +15,7 @@
 | 3 | **Line of credit: which entity carries it, and what is the limit?** | Stored per entity in `manual_input`, entered later on a settings screen. Prototype placeholder ($4.0M) shown with a "placeholder" label until entered. |
 | 4 | **Minimum-cash policy.** | Stored in `manual_input`. Placeholder $750K shown with a "placeholder" label until entered. |
 | 5 | **Default entity when the dashboard opens.** Dev chose "one entity" but didn't name it. | **Assumed: Crown Capital Resources, LLC.** One config value; easy to change. |
-| 6 | **Which accounts are intercompany** between the three entities (management fees, intercompany loans, etc.)? | Not needed until consolidation (Phase 2–3). `account_map` gets an `is_intercompany` flag from day one. |
+| 6 | ~~**Which accounts are intercompany**~~ **Answered Dec 8, 2026** (see "Dec 8, 2026: automatic mapping" below). | Detected automatically; list confirmed. |
 | 7 | **Privacy policy and terms wording** for `/legal/privacy` and `/legal/terms` (Intuit requires these for production keys). | Not needed for sandbox. Simple placeholder pages in Phase 1. |
 | 8 | **Official crown SVG** from the brand assets. | Prototype mark in use, labeled as placeholder. |
 
@@ -141,3 +141,10 @@ Small departures from HANDOFF.md made during the build, and why:
 | Production database | Separate free Neon database `crown-finance-prod` (iad1), connected to Production only with the `PROD_` prefix; the app prefers `PROD_DATABASE_URL` | Real books never share the sandbox database. Migrations applied Dec 8, 2026; it starts empty. |
 | Production encryption key | Own `TOKEN_ENCRYPTION_KEY` for Production (generated straight into Vercel, never displayed); Preview and Development keep the old one | Sandbox tokens can't decrypt production ones and vice versa. |
 | Intuit production keys | Reuse the already-approved Intuit app (set up for the older `ccr-accounting-dashboard` project); add this project's callback to its production redirect URIs | No new application needed. The older project is left running. |
+
+## Dec 8, 2026: automatic mapping and intercompany (confirmed by Jeremy)
+- **Mapping is automatic.** Accounts without an admin mapping map from their QuickBooks account type, detail type and parent path (`suggestMapping`, `withAutoMaps`). Admin mappings on `/settings/accounts` still win; "Lock in automatic mappings" is optional.
+- **Preferred returns are a cost of revenue** (Investor note interest), as is any interest named for investors or notes.
+- **Other interest expense is Line of credit interest**: Resources pays the line of credit.
+- **Intercompany is detected automatically** (`lib/intercompany.ts`): names that refer to a sister company (not bank or card accounts), and exact, unique, non-round opposite-side matches. The detected list on the real books was reviewed and confirmed: the management fees between the Fund and the REIT and between Resources and the Fund, the Fund's investment in the REIT against the REIT's owner's equity, and Resources' investment in and due to/from the Fund (with its capital account in the Fund). Consolidated excludes them.
+- The repo is public: tests and commit messages use made-up names and amounts, never figures or names from the books.

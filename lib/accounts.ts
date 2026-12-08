@@ -125,8 +125,10 @@ export function suggestMapping(a: SuggestInput): { group: string; line: string }
     case "Expense":
       // Cost of funds and origination costs sit above operating expense for a lender.
       if (has(/commission|broker|referral/)) return { group: "cost_of_revenue", line: "Broker commissions" };
+      // Investor-side interest and preferred returns are the cost of investor capital (confirmed Dec 8, 2026);
+      // other interest paid is line of credit interest (Resources pays the LOC).
       if (st === "InterestPaid" || has(/interest expense|pref(erred)? return/)) {
-        return has(/line of credit|\bloc\b/) ? { group: "cost_of_revenue", line: "Line of credit interest" } : { group: "cost_of_revenue", line: "Investor note interest" };
+        return has(/investor|\bnotes?\b|pref(erred)? return/) ? { group: "cost_of_revenue", line: "Investor note interest" } : { group: "cost_of_revenue", line: "Line of credit interest" };
       }
       if (st === "PayrollExpenses" || has(/payroll|wage|salar|benefit/)) return { group: "opex", line: "Payroll & benefits" };
       if (st === "LegalProfessionalFees" || has(/legal|professional|accounting|filing fee/)) return { group: "opex", line: "Legal & professional" };

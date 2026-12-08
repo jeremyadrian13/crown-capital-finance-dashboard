@@ -15,7 +15,8 @@ describe("suggestMapping uses detail types and parent names", () => {
     expect(s("Investment in Sub REIT", "Other Asset", "OtherLongTermAssets")?.line).toBe("Other assets");
   });
   it("puts interest paid and preferred returns in cost of revenue", () => {
-    expect(s("Interest Expense", "Expense", "InterestPaid")).toEqual({ group: "cost_of_revenue", line: "Investor note interest" });
+    expect(s("Interest Expense", "Expense", "InterestPaid")).toEqual({ group: "cost_of_revenue", line: "Line of credit interest" });
+    expect(s("Investor Note Interest", "Expense", "InterestPaid")?.line).toBe("Investor note interest");
     expect(s("Pref Return - CASH OUT", "Expense", "InterestPaid", "Preferred Return Distributions:Pref Return - CASH OUT")?.group).toBe("cost_of_revenue");
     expect(s("LOC Interest", "Expense", "InterestPaid")?.line).toBe("Line of credit interest");
     expect(s("Commissions & Fees", "Expense", "OfficeGeneralAdministrativeExpenses")?.line).toBe("Broker commissions");
