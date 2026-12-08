@@ -7,9 +7,10 @@ import type { EntityKey } from "@/lib/entities";
 import { getConnection } from "@/lib/qbo/tokens";
 import { latestOkRun } from "@/lib/sync/run";
 import {
-  checkNetIncome, isPlAccountType, resolveMaps, suggestMapping,
+  checkNetIncome, isPlAccountType, resolveMaps, suggestMapping, withAutoMaps,
   type EffectiveMap, type NetIncomeCheck, type OwnMap,
 } from "@/lib/accounts";
+import { loadAutoIntercompany } from "@/lib/intercompany-load";
 
 const TYPE_ORDER = [
   "Bank", "Accounts Receivable", "Other Current Asset", "Fixed Asset", "Other Asset",
@@ -41,7 +42,7 @@ export type MappingData = {
   latestPeriod: string | null;
   rows: MappingRow[];
   netIncome: NetIncomeCheck | null;
-  counts: { accounts: number; mapped: number; unmappedWithActivity: number; intercompany: number };
+  counts: { accounts: number; mapped: number; auto: number; unmappedWithActivity: number; intercompany: number };
 };
 
 const cmpPath = (a: string[], b: string[]) => {
@@ -54,21 +55,23 @@ const cmpPath = (a: string[], b: string[]) => {
 
 export async function loadMapping(entity: EntityKey): Promise<MappingData> {
   const conn = await getConnection(entity);
-  const empty: MappingData = { realmId: null, companyName: null, runId: null, latestPeriod: null, rows: [], netIncome: null, counts: { accounts: 0, mapped: 0, unmappedWithActivity: 0, intercompany: 0 } };
+  const empty: MappingData = { realmId: null, companyName: null, runId: null, latestPeriod: null, rows: [], netIncome: null, counts: { accounts: 0, mapped: 0, auto: 0, unmappedWithActivity: 0, intercompany: 0 } };
   if (!conn) return empty;
   const realmId = conn.realmId;
   const db = getDb();
 
-  const [accounts, maps, runId] = await Promise.all([
+  const [accounts, maps, runId, autoIc] = await Promise.all([
     db.select().from(qboAccount).where(eq(qboAccount.realmId, realmId)),
     db.select().from(accountMap).where(eq(accountMap.realmId, realmId)),
     latestOkRun(entity),
+    loadAutoIntercompany(),
   ]);
 
   const own = new Map<string, OwnMap>(
     maps.map((m) => [m.accountId, { group: m.dashboardGroup, line: m.dashboardLine, sign: m.sign, isIntercompany: m.isIntercompany }]),
   );
-  const effective = resolveMaps(accounts.map((a) => ({ accountId: a.accountId, parentAccountId: a.parentAccountId })), own);
+  // Same rule as the dashboard: admin mappings first, then automatic ones from the QuickBooks type.
+  const effective = withAutoMaps(accounts, resolveMaps(accounts, own), autoIc.get(entity));
 
   // Activity from the latest successful sync.
   const plFacts: { accountId: string; section: string | null; periodStart: string; amount: number }[] = [];
@@ -145,7 +148,8 @@ export async function loadMapping(entity: EntityKey): Promise<MappingData> {
     netIncome,
     counts: {
       accounts: rows.length,
-      mapped: rows.filter((r) => r.effective).length,
+      mapped: rows.filter((r) => r.effective && !r.effective.auto).length,
+      auto: rows.filter((r) => r.effective?.auto).length,
       unmappedWithActivity: rows.filter((r) => !r.effective && r.hasActivity).length,
       intercompany: rows.filter((r) => r.effective?.isIntercompany).length,
     },

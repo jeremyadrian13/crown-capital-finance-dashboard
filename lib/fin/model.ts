@@ -6,7 +6,7 @@ import { DASHBOARD_GROUPS, groupByKey, suggestMapping, type EffectiveMap } from 
 import { NET_INCOME_ID } from "@/lib/qbo/parse";
 
 export type Fact = { accountId: string; periodStart: string; amount: number; section?: string | null };
-export type Account = { accountId: string; name: string; accountType: string | null; accountSubtype: string | null; parentAccountId: string | null };
+export type Account = { accountId: string; name: string; accountType: string | null; accountSubtype: string | null; fullyQualifiedName?: string | null; parentAccountId: string | null };
 export type GlRow = { accountId: string; txnDate: string; amount: number };
 
 export type LedgerInput = {

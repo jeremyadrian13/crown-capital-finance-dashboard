@@ -9,6 +9,7 @@ import { getConnection } from "@/lib/qbo/tokens";
 import { getDb } from "@/lib/db";
 import { accountMap, qboAccount } from "@/lib/db/schema";
 import { isPlAccountType, parseLineValue, suggestMapping, type OwnMap } from "@/lib/accounts";
+import { loadAutoIntercompany } from "@/lib/intercompany-load";
 
 const PAGE = "/settings/accounts";
 
@@ -90,6 +91,7 @@ export async function applySuggestionsAction(form: FormData) {
   const realmId = await realmFor(entity);
   const db = getDb();
   const accounts = await db.select().from(qboAccount).where(eq(qboAccount.realmId, realmId));
+  const autoIc = (await loadAutoIntercompany()).get(entity) ?? new Map<string, string>();
   const own = new Map<string, OwnMap>(
     (await db.select().from(accountMap).where(eq(accountMap.realmId, realmId))).map((m) => [
       m.accountId, { group: m.dashboardGroup, line: m.dashboardLine, sign: m.sign, isIntercompany: m.isIntercompany },
@@ -107,10 +109,11 @@ export async function applySuggestionsAction(form: FormData) {
     if (hasMap(a.accountId)) continue;
     const s = suggestMapping(a);
     if (!s) continue;
-    own.set(a.accountId, { ...s, sign: 1, isIntercompany: false });
-    rows.push({ realmId, accountId: a.accountId, dashboardGroup: s.group, dashboardLine: s.line, sign: 1, isIntercompany: false, updatedBy: user.email });
+    const isIntercompany = autoIc.has(a.accountId);
+    own.set(a.accountId, { ...s, sign: 1, isIntercompany });
+    rows.push({ realmId, accountId: a.accountId, dashboardGroup: s.group, dashboardLine: s.line, sign: 1, isIntercompany, updatedBy: user.email });
   }
   if (rows.length) await db.insert(accountMap).values(rows).onConflictDoNothing();
   const added = rows.length;
-  done(entity, show, { notice: added ? `Applied ${added} suggested mapping${added === 1 ? "" : "s"}. Review them below; sub-accounts inherit from their parent.` : "Every account already has a mapping." });
+  done(entity, show, { notice: added ? `Locked in ${added} automatic mapping${added === 1 ? "" : "s"}. Sub-accounts inherit from their parent.` : "Every account already has a mapping of its own." });
 }

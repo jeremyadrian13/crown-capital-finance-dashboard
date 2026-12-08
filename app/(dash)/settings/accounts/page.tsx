@@ -77,7 +77,7 @@ export default async function AccountMapping({ searchParams }: { searchParams: P
             <div className="card stat">
               <div className="ct"><h2>Accounts mapped</h2></div>
               <div className="big">{d.counts.mapped} <span className="muted" style={{ fontSize: 18 }}>of {d.counts.accounts}</span></div>
-              <div className="s">Own mapping or inherited from a parent</div>
+              <div className="s">Set here or inherited from a parent{d.counts.auto ? ` · ${d.counts.auto} more mapped automatically from QuickBooks types` : ""}</div>
             </div>
             <div className="card stat">
               <div className="ct"><h2>Unmapped with activity</h2>{d.counts.unmappedWithActivity ? <span className="chip wn">Books Health warning</span> : <span className="chip ok">None</span>}</div>
@@ -118,8 +118,8 @@ export default async function AccountMapping({ searchParams }: { searchParams: P
                 <form action={applySuggestionsAction}>
                   <input type="hidden" name="entity" value={entity} />
                   <input type="hidden" name="show" value={show} />
-                  <button className="btn" aria-describedby="sugg-help">Apply suggestions to unmapped</button>
-                  <span id="sugg-help" hidden>Fills in a suggested line for every account with no mapping. Review before relying on it.</span>
+                  <button className="btn" aria-describedby="sugg-help">Lock in automatic mappings</button>
+                  <span id="sugg-help" hidden>Saves every automatic mapping (and automatic intercompany flag) as a mapping of its own, so later changes to the automatic rules don't move it. Optional: the dashboard already uses the automatic mappings.</span>
                 </form>
               )}
             </div>
@@ -163,6 +163,7 @@ export default async function AccountMapping({ searchParams }: { searchParams: P
 function MapRow({ r }: { r: MappingRow }) {
   const groups = DASHBOARD_GROUPS.filter((g) => (g.statement === "PL") === r.isPl);
   const inh = r.effective?.inheritedFrom ? r.effective : null;
+  const auto = r.effective?.auto ? r.effective : null;
   const flag = !r.effective && r.hasActivity;
   const current = r.own ? `${r.own.group}|${r.own.line}` : "";
   return (
@@ -177,14 +178,14 @@ function MapRow({ r }: { r: MappingRow }) {
       <td>{r.activity === null ? "—" : r.activity === 0 && !r.hasActivity ? <span className="muted">none</span> : money(r.activity)}</td>
       <td style={{ textAlign: "left" }}>
         <select className="fld" name={`line:${r.accountId}`} defaultValue={current} aria-label={`Dashboard line for ${r.name}`}>
-          <option value="">{inh ? `Same as parent: ${inh.line}` : flag ? "⚠ Unmapped" : "— Unmapped"}</option>
+          <option value="">{inh ? `Same as parent: ${inh.line}` : auto ? `Automatic: ${auto.line}` : flag ? "⚠ Unmapped" : "— Unmapped"}</option>
           {groups.map((g) => (
             <optgroup key={g.key} label={g.label}>
               {g.lines.map((l) => <option key={l} value={`${g.key}|${l}`}>{l}</option>)}
             </optgroup>
           ))}
         </select>
-        {!r.own && !inh && r.suggestion && <span className="inh">Suggested: {groupByKey(r.suggestion.group)?.label} · {r.suggestion.line}</span>}
+        {auto && <span className="inh">Automatic from QuickBooks type: {groupByKey(auto.group)?.label} · {auto.line}{auto.icReason ? ` · intercompany: ${auto.icReason}` : ""}</span>}
       </td>
       <td style={{ textAlign: "left" }}>
         <select className="fld" name={`sign:${r.accountId}`} defaultValue={String(r.own?.sign ?? 1)} aria-label={`Sign for ${r.name}`}>
@@ -194,8 +195,8 @@ function MapRow({ r }: { r: MappingRow }) {
       </td>
       <td style={{ textAlign: "left" }}>
         <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-          <input type="checkbox" name={`ic:${r.accountId}`} defaultChecked={r.own?.isIntercompany ?? false} />
-          <span className="muted">{inh?.isIntercompany ? "yes (parent)" : "Intercompany"}</span>
+          <input type="checkbox" name={`ic:${r.accountId}`} defaultChecked={r.own ? r.own.isIntercompany : !!auto?.isIntercompany} />
+          <span className="muted" title={auto?.icReason}>{inh?.isIntercompany ? "yes (parent)" : auto?.isIntercompany ? "Intercompany (auto)" : "Intercompany"}</span>
         </label>
       </td>
     </tr>

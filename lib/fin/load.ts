@@ -9,7 +9,8 @@ import {
   accountMap, agingBucket, companyPref, glLine, openItem, qboAccount, qboConnection, reportFact, reportTotal, syncRun, vendorSpend,
 } from "@/lib/db/schema";
 import { defaultEntity, ENTITIES, isEntityKey, type EntityKey } from "@/lib/entities";
-import { resolveMaps, type OwnMap } from "@/lib/accounts";
+import { resolveMaps, withAutoMaps, type OwnMap } from "@/lib/accounts";
+import { loadAutoIntercompany } from "@/lib/intercompany-load";
 import { loadInputs, type InputValues } from "@/lib/inputs";
 import { centralToday, latestOkRun } from "@/lib/sync/run";
 import { buildLedger, combineLedgers, derive, key, lastCompleteMonth, type Ledger, type Series } from "@/lib/fin/model";
@@ -74,7 +75,7 @@ export type FinData = {
 
 const num = (v: string | number | null) => (v === null ? null : Number(v));
 
-async function loadEntity(entity: EntityKey, year: number): Promise<EntityData | null> {
+async function loadEntity(entity: EntityKey, year: number, autoIc?: Map<string, string>): Promise<EntityData | null> {
   const db = getDb();
   const [conn] = await db.select().from(qboConnection).where(eq(qboConnection.entityKey, entity));
   if (!conn) return null;
@@ -97,8 +98,9 @@ async function loadEntity(entity: EntityKey, year: number): Promise<EntityData |
   ]);
 
   const own = new Map<string, OwnMap>(maps.map((m) => [m.accountId, { group: m.dashboardGroup, line: m.dashboardLine, sign: m.sign, isIntercompany: m.isIntercompany }]));
-  const accounts = accts.map((a) => ({ accountId: a.accountId, name: a.name, accountType: a.accountType, accountSubtype: a.accountSubtype, parentAccountId: a.parentAccountId }));
-  const resolved = resolveMaps(accounts, own);
+  const accounts = accts.map((a) => ({ accountId: a.accountId, name: a.name, accountType: a.accountType, accountSubtype: a.accountSubtype, fullyQualifiedName: a.fullyQualifiedName, parentAccountId: a.parentAccountId }));
+  // Admin mappings (own or inherited) first; everything else maps automatically from its QuickBooks type.
+  const resolved = withAutoMaps(accounts, resolveMaps(accounts, own), autoIc);
   const nrIds = [...resolved].filter(([, m]) => key(m.group, m.line) === key("assets", "Notes receivable — loans")).map(([id]) => id);
   const gl = nrIds.length
     ? await db.select({ accountId: glLine.accountId, txnDate: glLine.txnDate, amount: glLine.amount }).from(glLine)
@@ -147,7 +149,9 @@ export const loadFin = cache(async (scope: Scope): Promise<FinData | null> => {
   const today = centralToday();
   const year = Number(today.slice(0, 4));
   const keys = scope === "all" ? ENTITIES.map((e) => e.key) : [scope];
-  const loaded = await Promise.all(keys.map((k) => loadEntity(k, year)));
+  // Intercompany only matters when entities are combined.
+  const autoIc = scope === "all" ? await loadAutoIntercompany() : null;
+  const loaded = await Promise.all(keys.map((k) => loadEntity(k, year, autoIc?.get(k))));
   const entities = loaded.filter((x): x is EntityData => !!x);
   const conns = await getDb().select({ entityKey: qboConnection.entityKey }).from(qboConnection);
   const connected = new Set(conns.map((c) => c.entityKey));
