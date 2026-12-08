@@ -140,6 +140,33 @@ describe("REO", () => {
     expect(by["34 Test Blvd"]).toMatchObject({ entity: "fund", monthsHeld: 4, sincePlus: true });
     expect(unassigned).toEqual([1, 1, 1, 1]);
   });
+  it("keeps a company's own REO, marks moves between companies and finds the loan it came from", () => {
+    const loan = (id: string, path: string, v: number[], entity: Acct["entity"]) => acct({ entity, accountId: id, name: path.split(":").at(-1), path, type: "Other Current Asset", group: "assets", line: "Notes receivable — loans", v });
+    const series = [
+      loan("l1", "Loans Receivable:34 Test Blvd", [80, 80, 0, 0, 0], "reit"),
+      reo("f1", "34 Test Blvd", [0, 0, 70, 70, 70], "fund"),
+      loan("l2", "Notes Receivable:56 Mock St", [0, 90, 0, 0, 0], "fund"),
+      reo("f2", "Real Estate Owned:56 Mock St", [0, 0, 90, 0, 0], "fund"),
+      reo("r2", "Real Estate Owned:56 Mock St", [0, 0, 0, 90, 90], "resources"),
+      loan("l3", "Notes Receivable:78 Fake Ln", [60, 0, 0, 0, 0], "fund"),
+      reo("r3", "Real Estate Owned:78 Fake Ln", [0, 0, 0, 0, 55], "resources"),
+    ];
+    const { props } = reoProperties(series, 4);
+    const at = (e: string, n: string) => props.find((p) => p.entity === e && p.name.endsWith(n))!;
+    expect(at("fund", "34 Test Blvd")).toMatchObject({ status: "Held", transferredTo: null, fromLoan: { entity: "reit", lenders: ["reit"], first: 0, last: 1, sincePlus: true } });
+    expect(at("fund", "56 Mock St")).toMatchObject({ status: "Transferred", transferredTo: "resources", fromLoan: { entity: "fund", last: 1 } });
+    expect(at("resources", "56 Mock St")).toMatchObject({ status: "Held", acquired: 3 });
+    // A note that moved from the Fund to the REIT before foreclosure shows both lenders.
+    const chain = reoProperties([
+      loan("n1", "Notes Receivable:90 Demo Ct", [40, 40, 40, 0, 0, 0], "fund"),
+      loan("n2", "Loans Receivable:90 Demo Ct", [0, 0, 40, 40, 0, 0], "reit"),
+      reo("r9", "Real Estate Owned:90 Demo Ct", [0, 0, 0, 0, 40, 40]),
+    ], 5).props[0];
+    expect(chain.fromLoan).toMatchObject({ entity: "reit", lenders: ["fund", "reit"], first: 0, last: 3, sincePlus: true });
+    // A loan that ended long before the property came on the books isn't its origin.
+    expect(at("resources", "78 Fake Ln").fromLoan).toBeNull();
+    expect(props.map((p) => p.status)).toEqual(["Held", "Held", "Held", "Transferred"]);
+  });
   it("labels postings on the REO parent account as unallocated", () => {
     const { props } = reoProperties([reo("p", "Real Estate Owned", [10, 0])], 1);
     expect(props[0].name).toBe("Real Estate Owned (unallocated)");

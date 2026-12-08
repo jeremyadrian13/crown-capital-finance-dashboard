@@ -79,6 +79,7 @@ describe("CFO tabs render with data", () => {
     expect(await html("capital")).toContain("6 investors");
     expect(await html("reo")).toMatch(/2 REO properties held/);
     expect(await html("reo")).toContain("12 N Sample Ave");
+    expect(await html("reo")).toContain("Came from");
     expect(await html("decisions")).toContain("available to lend today");
   });
 });

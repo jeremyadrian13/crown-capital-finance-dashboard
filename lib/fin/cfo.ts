@@ -190,7 +190,11 @@ export type Property = {
   name: string;
   accounts: Acct[];
   basis: number[];
-  status: "Held" | "Sold";
+  status: "Held" | "Sold" | "Transferred";
+  /** Company the property moved to, when status is "Transferred". */
+  transferredTo: EntityKey | null;
+  /** The note or loan on the same address that this property came from (foreclosure or deed in lieu). */
+  fromLoan: { entity: EntityKey; lenders: EntityKey[]; first: number; last: number; sincePlus: boolean } | null;
   /** Month index acquired (start of the latest run of balances); 0 with `sincePlus` means "before the window". */
   acquired: number;
   sincePlus: boolean;
@@ -230,7 +234,7 @@ export function reoProperties(series: Acct[], i: number): { props: Property[]; u
     const k = `${a.entity}\u0000${name.toLowerCase()}`;
     let p = groups.get(k);
     if (!p) {
-      p = { entity: a.entity, name, accounts: [], basis: Array(n).fill(0), status: "Held", acquired: 0, sincePlus: false, sold: null, monthsHeld: 0, costs: Array(n).fill(0), income: Array(n).fill(0) };
+      p = { entity: a.entity, name, accounts: [], basis: Array(n).fill(0), status: "Held", transferredTo: null, fromLoan: null, acquired: 0, sincePlus: false, sold: null, monthsHeld: 0, costs: Array(n).fill(0), income: Array(n).fill(0) };
       groups.set(k, p);
     }
     p.accounts.push(a);
@@ -261,6 +265,43 @@ export function reoProperties(series: Acct[], i: number): { props: Property[]; u
     p.sold = live ? null : last + 1;
     p.monthsHeld = (live ? i : last) - p.acquired + 1;
   }
-  props.sort((x, y) => (x.status === y.status ? y.monthsHeld - x.monthsHeld : x.status === "Held" ? -1 : 1));
+  // Same address in two places: a property that left one company's books as it
+  // arrived on another's was transferred, not sold. A note/loan on the address that
+  // ended as the property came on the books is where it came from.
+  const same = (a: [string, string] | null, b: [string, string] | null) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
+  props.forEach((p, k) => {
+    if (p.sold === null) return;
+    const to = props.find((q, j) => j !== k && q.entity !== p.entity && same(keys[k], keys[j]) && Math.abs(q.acquired - p.sold!) <= 1);
+    if (to) { p.status = "Transferred"; p.transferredTo = to.entity; }
+  });
+  const loans = series.filter((a) => a.st === "BS" && !isReoAsset(a) && /asset/i.test(a.type ?? "") && /note|loan/i.test(a.path) && a.v.some((x) => Math.abs(x) >= LIVE));
+  props.forEach((p, k) => {
+    if (!keys[k]) return;
+    let best: Property["fromLoan"] = null;
+    const mine = loans.filter((a) => same(keys[k], addressKey(a.path.split(":").at(-1)!)));
+    for (const a of mine) {
+      let last = Math.min(p.acquired + 1, a.v.length - 1);
+      while (last >= 0 && Math.abs(a.v[last]) < LIVE) last--;
+      // The loan has to end around when the property came on the books.
+      if (last < 0 || last < p.acquired - 1 || (p.sincePlus && last > p.acquired + 1)) continue;
+      if (last + 1 < a.v.length && Math.abs(a.v[last + 1]) >= LIVE) continue;
+      const first = runStart(a.v, last);
+      if (!best || last > best.last || (last === best.last && first < best.first)) best = { entity: a.entity, lenders: [a.entity], first: Math.max(0, first), last, sincePlus: first <= 0 };
+    }
+    // Follow the loan back through earlier lenders (a note moved from one company to another).
+    for (let guard = 0; best && !best.sincePlus && guard < 5; guard++) {
+      const b: NonNullable<Property["fromLoan"]> = best;
+      // An earlier lender's note was live the month before this loan began.
+      const prev = mine.find((a) => a.entity !== b.lenders[0] && Math.abs(a.v[b.first - 1] ?? 0) >= LIVE);
+      if (!prev) break;
+      const first = runStart(prev.v, b.first - 1);
+      b.lenders.unshift(prev.entity);
+      b.first = Math.max(0, first);
+      b.sincePlus = first <= 0;
+    }
+    p.fromLoan = best;
+  });
+  const rank = { Held: 0, Transferred: 1, Sold: 2 } as const;
+  props.sort((x, y) => (x.status === y.status ? y.monthsHeld - x.monthsHeld : rank[x.status] - rank[y.status]));
   return { props, unassigned };
 }
