@@ -101,7 +101,7 @@ describe("CFO tabs render with data", () => {
     expect(await html("reo")).toContain("Came from");
     expect(await html("decisions")).toContain("available to lend today");
     expect(await html("pnl")).toContain("How the companies combine");
-    expect(await html("pnl")).toContain("Example Sister Co Management Fee");
+    expect(await html("pnl")).not.toContain("Intercompany accounts removed");
     const oc = await html("owner-comp");
     expect(oc).toContain("Alex Sample: ");
     expect(oc).toContain("Partner distributions from");

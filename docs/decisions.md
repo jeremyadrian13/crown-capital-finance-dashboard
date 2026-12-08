@@ -161,7 +161,7 @@ Five tabs added after Overview/Lending/Cash, all computed from synced QuickBooks
 ## Company combinations (Dec 8, 2026)
 - The top-bar selector takes one company, Consolidated (all three), or any combination via "Combine" (scope cookie `fund+reit`, canonical ENTITIES order).
 - Combined views remove intercompany only between the selected companies: detection runs on the subset, plus any all-company match whose partner is also selected. An admin intercompany flag with no partner in the selection is kept as a real cost or income of that selection.
-- With more than one company, the P&L shows "How the companies combine" (YTD per company, intercompany removed, combined) and lists the accounts removed. Each company's column ties to its own QuickBooks P&L.
+- With more than one company, the P&L shows "How the companies combine" (YTD per company, intercompany removed, combined). (The list of removed accounts was taken off at Jeremy's request, Dec 8.) Each company's column ties to its own QuickBooks P&L.
 - The REO tab always covers every company and shows the note or loan each property came from (followed across lenders) and moves between companies.
 
 ## Owner Comp tab (Dec 8, 2026)

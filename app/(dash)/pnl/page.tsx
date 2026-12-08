@@ -69,9 +69,6 @@ export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?
   ];
   const combined = f.entities.length > 1;
   const recon = combined ? f.entities.map((e) => ({ e, full: derive(e.ledger), kept: derive(e.ledgerNoIc) })) : [];
-  const removed = combined
-    ? f.series.filter((a) => a.st === "PL" && a.ic).map((a) => ({ a, y: ytd.reduce((t, i) => t + a.v[i], 0) })).filter((x) => Math.abs(x.y) >= 0.5).sort((x, y) => Math.abs(y.y) - Math.abs(x.y))
-    : [];
 
   return (
     <>
@@ -101,7 +98,7 @@ export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?
         </div>
       </Card>
       {combined ? (
-        <div className="grid g2e" style={{ marginTop: 18 }}>
+        <div style={{ marginTop: 18 }}>
           <Card title="How the companies combine" meta={`YTD ${year}`} source={<><code>ProfitAndLoss</code> per company + intercompany flags</>}>
             <table className="stack">
               <thead><tr><th style={{ textAlign: "left" }}></th>{recon.map(({ e }) => <th key={e.entity}>{getEntity(e.entity).short}</th>)}<th>Intercompany removed</th><th>Combined</th></tr></thead>
@@ -122,13 +119,6 @@ export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?
               </tbody>
             </table>
             <p className="note" style={{ marginTop: 10 }}>Each company&apos;s column matches its own QuickBooks P&amp;L. Fees one selected company pays another are income to one and expense to the other, so both sides come out of the combined view; net income is unchanged by it.</p>
-          </Card>
-          <Card title="Intercompany accounts removed" meta={`YTD ${year}`} source="Settings → Account mapping (automatic or set by an admin)">
-            {removed.length ? (
-              <table className="stack"><tbody>
-                {removed.map(({ a, y }) => <tr key={`${a.entity}-${a.accountId}`}><td>{a.path}</td><td style={{ textAlign: "left" }}>{getEntity(a.entity).short}</td><td>{n0(y)}</td></tr>)}
-              </tbody></table>
-            ) : <p className="muted empty">Nothing passed between the selected companies this year.</p>}
           </Card>
         </div>
       ) : null}
