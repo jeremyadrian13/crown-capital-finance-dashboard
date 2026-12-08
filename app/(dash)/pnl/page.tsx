@@ -2,8 +2,9 @@ import { Fig } from "@/components/Fig";
 import { NoData } from "@/components/NoData";
 import { Card, Legend, n0, PageHeader, Seg } from "@/components/ui";
 import { C, money as m, pct as pc } from "@/lib/charts";
+import { getEntity } from "@/lib/entities";
 import { currentScope, loadFin } from "@/lib/fin/load";
-import { monthLabel, periodIdx, priorYear, total } from "@/lib/fin/model";
+import { derive, monthLabel, periodIdx, priorYear, total } from "@/lib/fin/model";
 import { groupLines, nonZero } from "@/lib/fin/view";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +57,22 @@ export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?
   const revLines = nonZero(groupLines(ledger, "revenue"), all);
   const mg = (num: number[]) => all.map((i) => (s.rev[i] ? num[i] / s.rev[i] : 0));
 
+  // Combined view: each company as it stands in QuickBooks, what was removed between them, and the result.
+  const ytdMonths = new Set(ytd.map((i) => months[i]));
+  const ytdOf = (l: { months: string[] }, v: number[]) => l.months.reduce((a, mo, i) => a + (ytdMonths.has(mo) ? v[i] : 0), 0);
+  const RECON = [
+    { n: "Revenue", k: (d: ReturnType<typeof derive>) => d.rev },
+    { n: "Cost of revenue", k: (d: ReturnType<typeof derive>) => d.cof },
+    { n: "Operating expenses", k: (d: ReturnType<typeof derive>) => d.opex },
+    { n: "Other income, net", k: (d: ReturnType<typeof derive>) => d.otherInc.map((x, i) => x - d.otherExp[i]) },
+    { n: "Net income", k: (d: ReturnType<typeof derive>) => d.ni },
+  ];
+  const combined = f.entities.length > 1;
+  const recon = combined ? f.entities.map((e) => ({ e, full: derive(e.ledger), kept: derive(e.ledgerNoIc) })) : [];
+  const removed = combined
+    ? f.series.filter((a) => a.st === "PL" && a.ic).map((a) => ({ a, y: ytd.reduce((t, i) => t + a.v[i], 0) })).filter((x) => Math.abs(x.y) >= 0.5).sort((x, y) => Math.abs(y.y) - Math.abs(x.y))
+    : [];
+
   return (
     <>
       <PageHeader crumb={CRUMB} title={title}
@@ -83,6 +100,38 @@ export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?
           </table>
         </div>
       </Card>
+      {combined ? (
+        <div className="grid g2e" style={{ marginTop: 18 }}>
+          <Card title="How the companies combine" meta={`YTD ${year}`} source={<><code>ProfitAndLoss</code> per company + intercompany flags</>}>
+            <table className="stack">
+              <thead><tr><th style={{ textAlign: "left" }}></th>{recon.map(({ e }) => <th key={e.entity}>{getEntity(e.entity).short}</th>)}<th>Intercompany removed</th><th>Combined</th></tr></thead>
+              <tbody>
+                {RECON.map((row) => {
+                  const own = recon.map(({ e, full }) => ytdOf(e.ledger, row.k(full)));
+                  const kept = recon.reduce((a, { e, kept }) => a + ytdOf(e.ledgerNoIc, row.k(kept)), 0);
+                  const gone = kept - own.reduce((a, b) => a + b, 0);
+                  return (
+                    <tr key={row.n} className={row.n === "Net income" ? "t" : undefined}>
+                      <td style={{ textAlign: "left" }}>{row.n}</td>
+                      {own.map((v, k) => <td key={k}>{n0(v)}</td>)}
+                      <td>{Math.abs(gone) >= 0.5 ? n0(gone) : <span className="muted">—</span>}</td>
+                      <td><b>{n0(kept)}</b></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="note" style={{ marginTop: 10 }}>Each company&apos;s column matches its own QuickBooks P&amp;L. Fees one selected company pays another are income to one and expense to the other, so both sides come out of the combined view; net income is unchanged by it.</p>
+          </Card>
+          <Card title="Intercompany accounts removed" meta={`YTD ${year}`} source="Settings → Account mapping (automatic or set by an admin)">
+            {removed.length ? (
+              <table className="stack"><tbody>
+                {removed.map(({ a, y }) => <tr key={`${a.entity}-${a.accountId}`}><td>{a.path}</td><td style={{ textAlign: "left" }}>{getEntity(a.entity).short}</td><td>{n0(y)}</td></tr>)}
+              </tbody></table>
+            ) : <p className="muted empty">Nothing passed between the selected companies this year.</p>}
+          </Card>
+        </div>
+      ) : null}
       <div className="grid g2e" style={{ marginTop: 18 }}>
         <Card title="Revenue by stream" meta={`${labels.length} months, stacked`} source={<code>ProfitAndLoss</code>}>
           <Fig label="Revenue by stream" spec={{ kind: "combo", labels, stack: true, bars: revLines.map((r, k) => ({ n: r.line, v: all.map((i) => r.v[i]), c: C[k % C.length] })) }} />

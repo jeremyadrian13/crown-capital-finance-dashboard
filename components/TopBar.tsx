@@ -3,7 +3,7 @@ import { desc } from "drizzle-orm";
 import { getDb, isDbConfigured } from "@/lib/db";
 import { qboConnection, syncRun } from "@/lib/db/schema";
 import { ENTITIES } from "@/lib/entities";
-import { currentScope } from "@/lib/fin/load";
+import { currentScope, scopeLabel } from "@/lib/fin/load";
 import { EntityMenu } from "./EntityMenu";
 import { signOut } from "@/auth";
 import { devBypassEmail, type AppUser } from "@/lib/session";
@@ -41,7 +41,8 @@ export async function TopBar({ user }: { user: AppUser }) {
         </div>
       </Link>
       <div className="meta">
-        <EntityMenu current={scope} options={[...ENTITIES.map((e) => ({ key: e.key, label: e.short })), { key: "all", label: "Consolidated" }]} />
+        <EntityMenu current={scope} label={scopeLabel(scope)} companies={ENTITIES.map((e) => ({ key: e.key, label: e.short }))}
+          options={[...ENTITIES.map((e) => ({ key: e.key, label: e.short })), { key: "all", label: "Consolidated (all three)" }]} />
         <span className="pill">Accrual basis</span>
         <Link href="/settings/quickbooks" className="pill">
           <span className={`dot ${s.dot}`} />

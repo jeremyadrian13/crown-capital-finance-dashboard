@@ -15,12 +15,33 @@ import { loadInputs, type InputValues } from "@/lib/inputs";
 import { centralToday, latestOkRun } from "@/lib/sync/run";
 import { buildLedger, combineLedgers, derive, key, lastCompleteMonth, type Ledger, type Series } from "@/lib/fin/model";
 
-export type Scope = EntityKey | "all";
+/** One company, all of them ("all", consolidated), or a combination joined with "+" ("fund+reit"). */
+export type Scope = EntityKey | "all" | `${EntityKey}+${string}`;
 export const SCOPE_COOKIE = "ccr_entity";
 /** Data older than this shows the stale banner (HANDOFF: 24h; +2h slack for the daily cron's start jitter). */
 export const STALE_MS = 26 * 3600_000;
 
-export const isScope = (v: unknown): v is Scope => v === "all" || isEntityKey(v);
+/** The companies a scope covers, in ENTITIES order. */
+export function scopeKeys(s: Scope): EntityKey[] {
+  if (s === "all") return ENTITIES.map((e) => e.key);
+  const parts = new Set(s.split("+"));
+  return ENTITIES.map((e) => e.key).filter((k) => parts.has(k));
+}
+
+/** Builds the scope for a set of companies: one key, "all" for every company, else "a+b". */
+export function scopeOf(list: string[]): Scope | null {
+  const keys = ENTITIES.map((e) => e.key).filter((k) => list.includes(k));
+  if (!keys.length) return null;
+  if (keys.length === 1) return keys[0];
+  if (keys.length === ENTITIES.length) return "all";
+  return keys.join("+") as Scope;
+}
+
+export const isScope = (v: unknown): v is Scope =>
+  typeof v === "string" && (v === "all" || isEntityKey(v) || (v.includes("+") && scopeOf(v.split("+")) === v));
+
+/** More than one company: amounts are combined and intercompany is removed. */
+export const isCombined = (s: Scope) => scopeKeys(s).length > 1;
 
 /** The entity selector's current value (cookie), defaulting to the default entity. */
 export const currentScope = cache(async (): Promise<Scope> => {
@@ -28,7 +49,8 @@ export const currentScope = cache(async (): Promise<Scope> => {
   return isScope(v) ? v : defaultEntity().key;
 });
 
-export const scopeLabel = (s: Scope) => (s === "all" ? "Consolidated" : ENTITIES.find((e) => e.key === s)!.short);
+export const scopeLabel = (s: Scope) =>
+  s === "all" ? "Consolidated" : scopeKeys(s).map((k) => ENTITIES.find((e) => e.key === k)!.short).join(" + ");
 
 export type BankAccount = { accountId: string; name: string; balance: number; entity: EntityKey };
 export type AgingRow = { entity: EntityKey; kind: string; partyName: string | null; bucket: string; amount: number };
@@ -96,7 +118,13 @@ export type FinData = {
 
 const num = (v: string | number | null) => (v === null ? null : Number(v));
 
-async function loadEntity(entity: EntityKey, year: number, autoIc?: Map<string, string>): Promise<EntityData | null> {
+/**
+ * `autoIc`: accounts detected as intercompany among the companies in scope.
+ * `partial`: a combination short of all companies. Then an account the admin flagged
+ * intercompany is only removed when detection also ties it to a company in scope;
+ * a fee paid to a company outside the selection is a real cost of the selection.
+ */
+async function loadEntity(entity: EntityKey, year: number, autoIc?: Map<string, string>, partial = false): Promise<EntityData | null> {
   const db = getDb();
   const [conn] = await db.select().from(qboConnection).where(eq(qboConnection.entityKey, entity));
   if (!conn) return null;
@@ -122,6 +150,7 @@ async function loadEntity(entity: EntityKey, year: number, autoIc?: Map<string, 
   const accounts = accts.map((a) => ({ accountId: a.accountId, name: a.name, accountType: a.accountType, accountSubtype: a.accountSubtype, fullyQualifiedName: a.fullyQualifiedName, parentAccountId: a.parentAccountId }));
   // Admin mappings (own or inherited) first; everything else maps automatically from its QuickBooks type.
   const resolved = withAutoMaps(accounts, resolveMaps(accounts, own), autoIc);
+  if (partial) for (const [id, m] of resolved) if (m.isIntercompany && !autoIc?.has(id)) resolved.set(id, { ...m, isIntercompany: false });
   const nrIds = [...resolved].filter(([, m]) => key(m.group, m.line) === key("assets", "Notes receivable — loans")).map(([id]) => id);
   const gl = nrIds.length
     ? await db.select({ accountId: glLine.accountId, txnDate: glLine.txnDate, amount: glLine.amount }).from(glLine)
@@ -189,10 +218,11 @@ export const loadFin = cache(async (scope: Scope): Promise<FinData | null> => {
   if (!isDbConfigured()) return null;
   const today = centralToday();
   const year = Number(today.slice(0, 4));
-  const keys = scope === "all" ? ENTITIES.map((e) => e.key) : [scope];
-  // Intercompany only matters when entities are combined.
-  const autoIc = scope === "all" ? await loadAutoIntercompany() : null;
-  const loaded = await Promise.all(keys.map((k) => loadEntity(k, year, autoIc?.get(k))));
+  const keys = scopeKeys(scope);
+  const combined = keys.length > 1;
+  // Intercompany only matters when entities are combined, and only between the ones selected.
+  const autoIc = combined ? await loadAutoIntercompany(scope === "all" ? undefined : keys.join("+")) : null;
+  const loaded = await Promise.all(keys.map((k) => loadEntity(k, year, autoIc?.get(k), combined && scope !== "all")));
   const entities = loaded.filter((x): x is EntityData => !!x);
   const conns = await getDb().select({ entityKey: qboConnection.entityKey }).from(qboConnection);
   const connected = new Set(conns.map((c) => c.entityKey));
@@ -204,7 +234,7 @@ export const loadFin = cache(async (scope: Scope): Promise<FinData | null> => {
 
   // Align on the newest entity's window; older snapshots simply contribute fewer months.
   const months = entities.map((e) => e.ledger.months).sort((a, b) => (a.at(-1)! < b.at(-1)! ? 1 : -1))[0];
-  const ledger = scope === "all"
+  const ledger = combined
     ? combineLedgers(entities.map((e) => realign(e.ledgerNoIc, months)))!
     : realign(entities[0].ledger, months);
   const oldest = Math.min(...entities.map((e) => e.syncedAt.getTime()));
@@ -234,7 +264,7 @@ function realign(l: Ledger, months: string[]): Ledger {
 export const freshness = cache(async (scope: Scope): Promise<{ stale: boolean; failed: boolean; oldest: Date | null; lastAt: Date | null } | null> => {
   if (!isDbConfigured()) return null;
   try {
-    const keys = scope === "all" ? ENTITIES.map((e) => e.key) : [scope];
+    const keys = scopeKeys(scope);
     const db = getDb();
     const conns = await db.select({ entityKey: qboConnection.entityKey }).from(qboConnection);
     const inScope = keys.filter((k) => conns.some((c) => c.entityKey === k));

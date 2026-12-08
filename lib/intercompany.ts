@@ -102,3 +102,26 @@ export function detectIntercompany(entities: IcEntity[]): Map<EntityKey, Map<str
   if (bsLatest) sides("bs", ASSET, CLAIM, MIN_BS_MATCH);
   return out;
 }
+
+/** The sister company a detection reason points at ("Matches REIT LLC · …", "Name refers to REIT LLC"). */
+export function icPartner(reason: string): EntityKey | null {
+  const m = /^(?:Name refers to|Matches) (.+?)(?: · |$)/.exec(reason);
+  return m ? ENTITIES.find((e) => e.short === m[1])?.key ?? null : null;
+}
+
+/**
+ * Intercompany among a subset of companies: what detection finds within the subset,
+ * plus any match found across every company whose partner is also in the subset
+ * (the full set's shorter common window can match where the subset's longer one doesn't).
+ */
+export function subsetIntercompany(all: IcEntity[], keep: Set<EntityKey>): Map<EntityKey, Map<string, string>> {
+  const out = detectIntercompany(all.filter((e) => keep.has(e.entity)));
+  for (const [entity, ids] of detectIntercompany(all)) {
+    if (!keep.has(entity)) continue;
+    for (const [id, why] of ids) {
+      const p = icPartner(why);
+      if (p && keep.has(p) && !out.get(entity)!.has(id)) out.get(entity)!.set(id, why);
+    }
+  }
+  return out;
+}

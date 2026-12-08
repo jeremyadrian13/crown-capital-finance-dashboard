@@ -157,3 +157,9 @@ Five tabs added after Overview/Lending/Cash, all computed from synced QuickBooks
 - **REO** (`/reo`): properties are Real Estate Owned accounts and building/land fixed assets, grouped by address segment; postings on the REO parent itself show as "(unallocated)". Time held counts from the first month with a balance in the synced window ("+" when already held at the start). Holding costs are expense accounts whose name contains the property's house number and street word (Resources' "REO Holding Costs: REO - <address>" pattern).
 - **Decisions** (`/decisions`): lending capacity (cash above minimum + undrawn LOC), interactive what-if (new loans, rate, points, share funded by LOC, LOC and book repricing), rate-sensitivity grid, breakeven book (opex ÷ NIM), 13-week outlook with a 3-month run rate.
 - Tab labels shortened so all 14 fit at 1440px: P&L, Lending, Cash, AR & AP.
+
+## Company combinations (Dec 8, 2026)
+- The top-bar selector takes one company, Consolidated (all three), or any combination via "Combine" (scope cookie `fund+reit`, canonical ENTITIES order).
+- Combined views remove intercompany only between the selected companies: detection runs on the subset, plus any all-company match whose partner is also selected. An admin intercompany flag with no partner in the selection is kept as a real cost or income of that selection.
+- With more than one company, the P&L shows "How the companies combine" (YTD per company, intercompany removed, combined) and lists the accounts removed. Each company's column ties to its own QuickBooks P&L.
+- The REO tab always covers every company and shows the note or loan each property came from (followed across lenders) and moves between companies.

@@ -5,12 +5,16 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { qboAccount, qboConnection, reportFact } from "@/lib/db/schema";
 import { isEntityKey, type EntityKey } from "@/lib/entities";
-import { detectIntercompany, type IcEntity } from "@/lib/intercompany";
+import { detectIntercompany, subsetIntercompany, type IcEntity } from "@/lib/intercompany";
 import { latestOkRun } from "@/lib/sync/run";
 
-/** entity → accountId → reason, for accounts detected as intercompany. Cached per request. */
-export const loadAutoIntercompany = cache(async (): Promise<Map<EntityKey, Map<string, string>>> => {
+/**
+ * entity → accountId → reason, for accounts detected as intercompany. Cached per request.
+ * `only` ("fund+reit") limits detection to those companies; default is every connected one.
+ */
+export const loadAutoIntercompany = cache(async (only?: string): Promise<Map<EntityKey, Map<string, string>>> => {
   const db = getDb();
+  const keep = only ? new Set(only.split("+") as EntityKey[]) : null;
   const conns = await db.select({ entityKey: qboConnection.entityKey, realmId: qboConnection.realmId }).from(qboConnection);
   const entities = (
     await Promise.all(
@@ -29,5 +33,5 @@ export const loadAutoIntercompany = cache(async (): Promise<Map<EntityKey, Map<s
       }),
     )
   ).filter((x): x is IcEntity => !!x);
-  return detectIntercompany(entities);
+  return keep ? subsetIntercompany(entities, keep) : detectIntercompany(entities);
 });
