@@ -7,8 +7,9 @@ import { isEntityKey, type EntityKey } from "@/lib/entities";
 import { requireAdmin } from "@/lib/session";
 import { getDb } from "@/lib/db";
 import { manualInput } from "@/lib/db/schema";
+import { parseOwnerNames, parseSplit } from "@/lib/fin/owner";
 import {
-  BUDGET_LINES, budgetKey, emptyBudget, parseMoney, parsePercent, parseSignedMoney, TAX_TREATMENTS, type Budget,
+  BUDGET_LINES, budgetKey, OWNER_NAMES_KEY, SPLIT_KEY, emptyBudget, parseMoney, parsePercent, parseSignedMoney, TAX_TREATMENTS, type Budget,
 } from "@/lib/inputs";
 
 const PAGE = "/settings/inputs";
@@ -50,6 +51,14 @@ export async function saveInputsAction(form: FormData) {
       tax_rate: parsePercent(str("tax_rate")),
       [budgetKey(year)]: anyBudget ? budget : null,
     };
+    if (form.has("owner_names")) {
+      const owners = parseOwnerNames(str("owner_names"));
+      values[OWNER_NAMES_KEY] = owners.length ? owners : null;
+    }
+    if (form.has("reimbursement_split")) {
+      const split = parseSplit(str("reimbursement_split"));
+      values[SPLIT_KEY] = split.length ? split : null;
+    }
   } catch (err) {
     done(entity, { error: `Not saved: ${err instanceof Error ? err.message : String(err)}` });
   }

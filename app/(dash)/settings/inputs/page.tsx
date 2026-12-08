@@ -3,7 +3,7 @@ import { Card, PageHeader } from "@/components/ui";
 import { SettingsNav } from "@/components/SettingsNav";
 import { isDbConfigured } from "@/lib/db";
 import { defaultEntity, ENTITIES, getEntity, isEntityKey, type EntityKey } from "@/lib/entities";
-import { BUDGET_LINES, loadInputs, PLACEHOLDERS, TAX_TREATMENTS } from "@/lib/inputs";
+import { BUDGET_LINES, loadInputs, loadOwnerNames, loadSplit, OWNER_NAMES_KEY, PLACEHOLDERS, SPLIT_KEY, TAX_TREATMENTS } from "@/lib/inputs";
 import { currentUser } from "@/lib/session";
 import { centralToday } from "@/lib/sync/run";
 import { saveInputsAction } from "./actions";
@@ -33,6 +33,8 @@ export default async function ManualInputs({ searchParams }: { searchParams: Pro
   }
 
   const v = await loadInputs(entity, year);
+  const owners = entity === "resources" ? await loadOwnerNames(entity) : null;
+  const split = entity === "resources" ? await loadSplit(entity) : [];
   const by = (k: string) => (v.meta[k] ? <span className="s">Updated by {v.meta[k].updatedBy}, {when(v.meta[k].updatedAt)}</span> : null);
   const ph = (on: boolean) => (on ? <span className="chip wn" style={{ marginLeft: 8 }}>placeholder</span> : null);
   const entered = [v.loc_limit, v.min_cash, v.tax_treatment, v.tax_rate, v.budget].filter((x) => x !== null).length;
@@ -113,6 +115,27 @@ export default async function ManualInputs({ searchParams }: { searchParams: Pro
               </tbody></table>
             </Card>
           </div>
+
+          {owners !== null ? (
+            <Card title="Owners" meta="Owner Comp tab" sourceLabel="Source" source={<><code>manual_input</code> · matched to payroll check names in the GeneralLedger</>}>
+              <table className="kv inputs"><tbody>
+                <tr>
+                  <td><label htmlFor="owner_names">Owners on payroll</label></td>
+                  <td>
+                    <textarea id="owner_names" name="owner_names" className="fld" rows={3} style={{ width: 320 }} defaultValue={owners.join("\n")} placeholder="One name per line, exactly as on payroll checks" />
+                    <span className="s">Their wages are added back to net income on the Owner Comp tab, and the total is split evenly between them.</span>{by(OWNER_NAMES_KEY)}
+                  </td>
+                </tr>
+                <tr>
+                  <td><label htmlFor="reimbursement_split">Personal expense reimbursement</label></td>
+                  <td>
+                    <textarea id="reimbursement_split" name="reimbursement_split" className="fld" rows={4} style={{ width: 320 }} defaultValue={split.map((l) => `${l.account}: ${usd(l.amount)}`).join("\n")} placeholder={"Account: amount, one per line\nVehicle: 1,000"} />
+                    <span className="s">A transaction split exactly into these expense accounts and amounts counts as a reimbursement and is added back. Use the account name as in QuickBooks.</span>{by(SPLIT_KEY)}
+                  </td>
+                </tr>
+              </tbody></table>
+            </Card>
+          ) : null}
 
           <Card title={`${year} budget`} meta={v.budget ? "Overview · budget vs actual" : "No budget entered: Overview shows an empty state"} sourceLabel="Source" source={<><code>manual_input</code> · no budget in QuickBooks</>}>
             <div style={{ overflowX: "auto" }}>

@@ -39,6 +39,8 @@ export const TABS: Tab[] = [
     cards: [["Operating expense by category", "ProfitAndLoss expense accounts, mapped"], ["This month vs 3-month average", "derived"], ["Monthly operating expense", "ProfitAndLoss monthly"], ["Top vendors", "VendorExpenses + Vendor.Vendor1099"]] },
   { slug: "tax", label: "Tax & Owners", audience: "Owners + CPA", question: "Estimated tax reserve, quarterly estimates, distributions vs earnings, 1099 readiness",
     cards: [["Quarterly estimated payments", "ProfitAndLoss by quarter (tax treatment per entity pending David)"], ["Net income vs distributions", "ProfitAndLoss + equity GeneralLedger"], ["1099 readiness", "Vendor where Vendor1099 = true"]] },
+  { slug: "owner-comp", label: "Owner Comp", audience: "Owners", question: "What does the business really pay each owner, what have they taken out, and what do they have in the Fund?",
+    cards: [["Effective owner compensation", "Resources net income + owners' payroll wages + personal expense reimbursements, ÷ owners"], ["Monthly build-up", "ProfitAndLoss + GeneralLedger"], ["Partner distributions", "GeneralLedger Partner distributions, by payee or memo"], ["Investment in the Income Fund", "BalanceSheet + GeneralLedger on each owner's capital accounts"]] },
   { slug: "health", label: "Books Health", audience: "Accountant / controller", question: "Month-end close checklist, reconciliation status, sync status. Can the numbers be trusted?",
     cards: [["Month-end close checklist", "Preferences, Account balances"], ["Sync status", "sync_run + qbo_api_call tables"]] },
 ];

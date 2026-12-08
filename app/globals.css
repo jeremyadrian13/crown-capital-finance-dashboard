@@ -222,3 +222,9 @@ table.heat td { font-weight: 500; }
 .bar-cell { position: relative; min-width: 120px; }
 .bar-cell i { position: absolute; left: 0; top: 50%; height: 8px; transform: translateY(-50%); background: color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 1px; }
 .bar-cell span { position: relative; }
+
+/* ---- Owner Comp ---- */
+h2.sect { font: 500 22px var(--serif); color: var(--ink); margin: 34px 0 14px; padding-top: 18px; border-top: 1px solid var(--line); }
+.card .sub { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+/* 15 tabs: tighten spacing so they fit at 1440px. */
+@media (max-width: 1700px) { nav.tabs a { padding-left: 9px; padding-right: 9px; letter-spacing: .07em; } }

@@ -55,6 +55,22 @@ const fin = {
 };
 
 vi.mock("@/lib/fin/load", () => ({ currentScope: async () => "all", loadFin: async () => fin }));
+vi.mock("@/lib/fin/owner-load", async () => {
+  const { ownerComp, partnerDistributions, fundCapital } = await import("@/lib/fin/owner");
+  const owners = ["Alex Q Sample", "Bea Example"];
+  const gl = months.flatMap((mo, i) => [
+    { txn: `P${i}a`, date: mo, account: "Payroll expenses:Wages", accountType: "Expense", party: owners[0], amount: 8_765.43 },
+    { txn: `P${i}b`, date: mo, account: "Payroll expenses:Wages", accountType: "Expense", party: owners[1], amount: 8_765.43 },
+    ...[["Car", 111.11], ["Rent", 222.22]].map(([account, amount]) => ({ txn: `R${i}`, date: mo, account: account as string, accountType: "Expense", party: null, amount: amount as number })),
+    { txn: `D${i}`, date: mo, account: "Partner distributions", accountType: "Equity", party: null, memo: i % 2 ? "A Sample" : "B Example", amount: -12_345 },
+    { txn: `F${i}`, date: mo, account: "Paid In Capital:Class A:Alex Sample", accountType: "Equity", txnType: "Deposit", party: null, amount: 23_456 },
+  ]);
+  const bal = { ...series[0], accountId: "CAP", path: "Paid In Capital:Class A:Alex Sample", type: "Equity", v: ramp(100_000, 300_000) };
+  return {
+    OWNER_ENTITY: "resources", INVESTOR_ENTITY: "fund",
+    loadOwnerComp: async () => ({ f: fin, owners, split: [{ account: "Car", amount: 111.11 }, { account: "Rent", amount: 222.22 }], comp: ownerComp(months, s.ni, gl, owners, [{ account: "Car", amount: 111.11 }, { account: "Rent", amount: 222.22 }]), dists: partnerDistributions(gl, owners), fund: fin, capital: fundCapital(gl, owners), balances: [[bal], []] }),
+  };
+});
 
 const pages = {
   executive: () => import("@/app/(dash)/executive/page"),
@@ -63,6 +79,7 @@ const pages = {
   capital: () => import("@/app/(dash)/capital/page"),
   reo: () => import("@/app/(dash)/reo/page"),
   pnl: () => import("@/app/(dash)/pnl/page"),
+  "owner-comp": () => import("@/app/(dash)/owner-comp/page"),
 };
 
 describe("CFO tabs render with data", () => {
@@ -85,5 +102,9 @@ describe("CFO tabs render with data", () => {
     expect(await html("decisions")).toContain("available to lend today");
     expect(await html("pnl")).toContain("How the companies combine");
     expect(await html("pnl")).toContain("Example Sister Co Management Fee");
+    const oc = await html("owner-comp");
+    expect(oc).toContain("Effective compensation of");
+    expect(oc).toContain("Partner distributions from");
+    expect(oc).toContain("Alex Sample");
   });
 });

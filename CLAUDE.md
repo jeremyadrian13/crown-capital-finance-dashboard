@@ -75,7 +75,7 @@ Built: entity selector (cookie, `/api/entity`) with Consolidated, last-synced st
 - [ ] Re-check every tab on real books with David (distribution and loan account names, intercompany list)
 
 ### CFO tabs, BUILT (Dec 8, 2026)
-Executive, Portfolio, Capital, REO and Decisions (`lib/fin/cfo.ts`; notes in decisions.md "CFO tabs"). Tests use made-up data only: the repo is public.
+Executive, Portfolio, Capital, REO and Decisions (`lib/fin/cfo.ts`; notes in decisions.md "CFO tabs"). Owner Comp (`lib/fin/owner.ts`; owner names from Settings → Inputs). Tests use made-up data only: the repo is public.
 
 ## Pending: ask David (see docs/decisions.md for the full table)
 Servicing Dashboard sign-in method · tax type per entity · which entity carries the LOC and its limit · minimum-cash policy · default entity · intercompany accounts · privacy and terms wording · official crown SVG.

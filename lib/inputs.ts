@@ -71,7 +71,7 @@ export const emptyBudget = (): Budget =>
   Object.fromEntries(BUDGET_LINES.map((l) => [l.key, Array.from({ length: 12 }, () => null)])) as Budget;
 
 export async function loadInputs(entity: EntityKey, year: number): Promise<InputValues> {
-  const keys = [...SCALAR_KEYS, budgetKey(year)];
+  const keys = [...SCALAR_KEYS, budgetKey(year), "owner_names", "reimbursement_split"];
   const rows = await getDb()
     .select()
     .from(manualInput)
@@ -98,4 +98,20 @@ export function withPlaceholders(v: InputValues) {
     minCash: v.min_cash ?? PLACEHOLDERS.min_cash,
     minCashIsPlaceholder: v.min_cash === null,
   };
+}
+
+/** Owners as named on payroll checks (Owner Comp tab), stored per entity. */
+export const OWNER_NAMES_KEY = "owner_names";
+export async function loadOwnerNames(entity: EntityKey): Promise<string[]> {
+  const [row] = await getDb().select().from(manualInput).where(and(eq(manualInput.entityKey, entity), eq(manualInput.key, OWNER_NAMES_KEY)));
+  return Array.isArray(row?.value) ? (row.value as unknown[]).filter((x): x is string => typeof x === "string") : [];
+}
+
+/** The personal expense reimbursement split (Owner Comp tab), stored per entity. */
+export const SPLIT_KEY = "reimbursement_split";
+export async function loadSplit(entity: EntityKey): Promise<{ account: string; amount: number }[]> {
+  const [row] = await getDb().select().from(manualInput).where(and(eq(manualInput.entityKey, entity), eq(manualInput.key, SPLIT_KEY)));
+  return Array.isArray(row?.value)
+    ? (row.value as unknown[]).filter((x): x is { account: string; amount: number } => !!x && typeof (x as { account?: unknown }).account === "string" && typeof (x as { amount?: unknown }).amount === "number")
+    : [];
 }
