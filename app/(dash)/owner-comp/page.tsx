@@ -54,9 +54,10 @@ export default async function OwnerComp() {
   const inYear = (iso: string, y: string) => iso.startsWith(y) && iso.slice(0, 7) <= months[asOf].slice(0, 7);
   const dOwner = (k: number) => dists.filter((x) => x.owner === k);
   const sumD = (list: typeof dists, y?: string) => list.filter((x) => !y || inYear(x.date, y) || (y === pyear && x.date.startsWith(pyear))).reduce((a, x) => a + x.amount, 0);
-  const untagged = dOwner(-1);
-  const distRows = [...owners.map((o, k) => ({ n: o, list: dOwner(k), c: oc(k) })), ...(untagged.length ? [{ n: "Not tagged to an owner", list: untagged, c: "var(--line)" }] : [])];
-  const distYear = dists.filter((x) => inYear(x.date, year)).reverse();
+  const distRows = owners.map((o, k) => ({ n: o, list: dOwner(k), c: oc(k) }));
+  // One row per payment line in the payments list (a shared line appears once, at its full amount).
+  const distYear = dists.filter((x) => inYear(x.date, year) && (!x.shared || x.owner === 0)).reverse();
+  const sharedYtd = dists.filter((x) => x.shared && inYear(x.date, year)).reduce((a, x) => a + x.amount, 0);
 
   // Investments in the Income Fund.
   const fAsOf = fund?.asOf ?? 0;
@@ -139,26 +140,27 @@ export default async function OwnerComp() {
         </Card>
         <Card title="Distributions by owner" meta={`through ${monthLabel(months[asOf])}`} source={<><code>GeneralLedger</code> Partner distributions</>}>
           <table className="stack">
-            <thead><tr><th style={{ textAlign: "left" }}>Owner</th><th>YTD {year}</th><th>Into the Fund · YTD</th><th>{pyear}</th><th>Since {monthLabel(months[0])}</th></tr></thead>
+            <thead><tr><th style={{ textAlign: "left" }}>Owner</th><th>YTD {year}</th><th>Into the Fund · YTD</th><th>Split evenly · YTD</th><th>{pyear}</th><th>Since {monthLabel(months[0])}</th></tr></thead>
             <tbody>
               {distRows.map((x) => (
                 <tr key={x.n}>
                   <td style={{ textAlign: "left" }}>{x.n}</td>
                   <td><b>{n0(sumD(x.list, year))}</b></td>
                   <td>{n0(x.list.filter((y) => y.intoFund && inYear(y.date, year)).reduce((a, y) => a + y.amount, 0))}</td>
+                  <td>{n0(x.list.filter((y) => y.shared && inYear(y.date, year)).reduce((a, y) => a + y.amount, 0))}</td>
                   <td>{n0(sumD(x.list, pyear))}</td>
                   <td>{n0(sumD(x.list))}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="note" style={{ marginTop: 10 }}>Matched to an owner by payee, or by the memo when there&apos;s no payee (“J Smith”). “Into the Fund” are distributions paid straight to the Income Fund. Journal entries that reverse or reclassify a distribution reduce the total.{untagged.length ? " Lines naming no owner are shown separately rather than guessed." : ""}</p>
+          <p className="note" style={{ marginTop: 10 }}>Each distribution line goes to the owner named in its memo (“J Smith”), else the payee. Distributions are always equal, so a line naming no owner is split evenly{sharedYtd ? ` (${m(sharedYtd)} this year)` : ""}. “Into the Fund” are distributions paid straight to the Income Fund. Journal entries that reverse or reclassify a distribution reduce the total.</p>
           {distYear.length ? (
             <>
               <div className="sub" style={{ marginTop: 14 }}>{year} payments</div>
               <table className="stack"><tbody>
                 {distYear.map((x, k) => (
-                  <tr key={k}><td style={{ textAlign: "left" }}>{day(x.date)}</td><td style={{ textAlign: "left" }}>{x.owner >= 0 ? owners[x.owner] : <span className="muted">not tagged</span>}</td><td style={{ textAlign: "left" }}>{x.intoFund ? <span className="chip wn">into the Fund</span> : null}</td><td>{n0(x.amount)}</td></tr>
+                  <tr key={k}><td style={{ textAlign: "left" }}>{day(x.date)}</td><td style={{ textAlign: "left" }}>{x.shared ? <span className="muted">no owner named · split evenly</span> : owners[x.owner]}</td><td style={{ textAlign: "left" }}>{x.intoFund ? <span className="chip wn">into the Fund</span> : null}</td><td>{n0(x.shared ? x.amount * owners.length : x.amount)}</td></tr>
                 ))}
               </tbody></table>
             </>

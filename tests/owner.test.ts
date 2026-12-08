@@ -48,7 +48,12 @@ describe("owner compensation", () => {
     expect(namesOwner("Bea Example", "12 Example Rd")).toBe(false);
     expect(namesOwner("Bea Example", "Bea Example (Second Bank)")).toBe(true);
   });
-  it("attributes partner distributions by payee, then memo, and flags ones paid into the Fund", () => {
+  it("goes by the line memo before the payee", () => {
+    const eq = (memo: string) => row({ txn: "E:77", date: "2026-01-26", account: "Partner distributions", accountType: "Equity", party: "Alex Q Sample", memo, amount: -5_000 });
+    const d = partnerDistributions([eq("Alex Sample"), eq("Bea Example")], owners);
+    expect(d.map((x) => [x.owner, x.amount, x.shared])).toEqual([[0, 5_000, false], [1, 5_000, false]]);
+  });
+  it("attributes partner distributions by memo, then payee, splits unnamed ones evenly and flags ones paid into the Fund", () => {
     const eq = (o: Partial<GlRow> & { amount: number; date: string }) => row({ account: "Partner distributions", accountType: "Equity", ...o });
     const d = partnerDistributions([
       eq({ date: "2026-01-05", party: "Alex Q Sample", amount: -10_000 }),
@@ -57,8 +62,10 @@ describe("owner compensation", () => {
       eq({ date: "2026-03-31", amount: 1_000 }),
       row({ date: "2026-01-05", account: "Deferred Distributions on NR", accountType: "Other Current Liability", amount: -99 }),
     ], owners);
-    expect(d.map((x) => [x.owner, x.amount, x.intoFund])).toEqual([[0, 10_000, false], [1, 7_500, true], [-1, 2_000, false], [-1, -1_000, false]]);
-    expect(byMonth(months, d.filter((x) => x.owner === -1), (x) => x.amount)).toEqual([0, 2_000, -1_000]);
+    expect(d.map((x) => [x.owner, x.amount, x.intoFund, x.shared])).toEqual([
+      [0, 10_000, false, false], [0, 1_000, false, true], [1, 7_500, true, false], [1, 1_000, false, true], [0, -500, false, true], [1, -500, false, true],
+    ]);
+    expect(byMonth(months, d.filter((x) => x.owner === 1), (x) => x.amount)).toEqual([0, 8_500, -500]);
   });
   it("tracks money in and out of each owner's Fund capital accounts", () => {
     const cap = (o: Partial<GlRow> & { account: string; amount: number; date: string }) => row({ accountType: "Equity", ...o });

@@ -140,21 +140,25 @@ const whichOwner = (owners: string[], ...texts: (string | null | undefined)[]) =
 };
 const lastSeg = (path: string) => path.split(":").at(-1)!.trim();
 
-export type Distribution = { date: string; owner: number; amount: number; intoFund: boolean; account: string };
+export type Distribution = { date: string; owner: number; amount: number; intoFund: boolean; account: string; shared: boolean };
 
 /**
- * Partner distributions (equity accounts named distribution/draw), attributed to an owner by
- * payee, else memo. Amount is positive for money paid out; reversing entries come through negative.
- * owner = -1: not tagged to an owner.
+ * Partner distributions (equity accounts named distribution/draw), one entry per owner.
+ * Each line goes to the owner its memo names; the line memo wins over the transaction's payee
+ * (one payment to one owner often carries a line for each owner). With no owner in the memo,
+ * the payee decides. Distributions are always equal, so a line naming no owner is split evenly
+ * (`shared`). Amount is positive for money paid out; reversing entries come through negative.
  */
 export function partnerDistributions(rows: GlRow[], owners: string[]): Distribution[] {
-  return rows
-    .filter((r) => r.accountType === "Equity" && /distribution|draw/i.test(r.account) && Math.abs(r.amount) >= 0.005)
-    .map((r) => ({
-      date: r.date, owner: whichOwner(owners, r.party, r.memo), amount: -r.amount,
-      intoFund: /income fund|\bfund\b/i.test(r.party ?? ""), account: lastSeg(r.account),
-    }))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const out: Distribution[] = [];
+  for (const r of rows) {
+    if (r.accountType !== "Equity" || !/distribution|draw/i.test(r.account) || Math.abs(r.amount) < 0.005) continue;
+    const base = { date: r.date, intoFund: /income fund|\bfund\b/i.test(r.party ?? ""), account: lastSeg(r.account) };
+    const owner = whichOwner(owners, r.memo, r.party);
+    if (owner >= 0 || !owners.length) out.push({ ...base, owner, amount: -r.amount, shared: false });
+    else owners.forEach((_, k) => out.push({ ...base, owner: k, amount: -r.amount / owners.length, shared: true }));
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.owner - b.owner);
 }
 
 export type CapitalMove = { date: string; owner: number; account: string; kind: "In" | "Out" | "Journal entry"; amount: number; fromResources: boolean };
