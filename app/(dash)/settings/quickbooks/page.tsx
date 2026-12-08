@@ -6,6 +6,7 @@ import { getDb, isDbConfigured } from "@/lib/db";
 import { qboConnection, connectionEvent, qboApiCall, syncRun } from "@/lib/db/schema";
 import { currentUser } from "@/lib/session";
 import { qboEnv } from "@/lib/env";
+import { SubmitButton } from "@/components/SubmitButton";
 import { disconnectAction, forceRefreshAction, smokeTestAction, syncNowAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -86,9 +87,9 @@ export default async function QuickBooksSettings({ searchParams }: { searchParam
                   )}
                   {c && c.status === "connected" && (
                     <>
-                      <form action={syncNowAction}><input type="hidden" name="entity" value={e.key} /><button className="btn primary">Run sync now</button></form>
-                      <form action={smokeTestAction}><input type="hidden" name="entity" value={e.key} /><button className="btn">Test: pull chart of accounts</button></form>
-                      <form action={forceRefreshAction}><input type="hidden" name="entity" value={e.key} /><button className="btn">Test token refresh</button></form>
+                      <form action={syncNowAction}><input type="hidden" name="entity" value={e.key} /><SubmitButton className="btn primary" pending="Syncing… (up to a minute)">Run sync now</SubmitButton></form>
+                      <form action={smokeTestAction}><input type="hidden" name="entity" value={e.key} /><SubmitButton pending="Pulling accounts…">Test: pull chart of accounts</SubmitButton></form>
+                      <form action={forceRefreshAction}><input type="hidden" name="entity" value={e.key} /><SubmitButton pending="Refreshing…">Test token refresh</SubmitButton></form>
                     </>
                   )}
                   {c && (

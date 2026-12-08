@@ -70,7 +70,9 @@ Built: entity selector (cookie, `/api/entity`) with Consolidated, last-synced st
 - [x] All nine tabs render on sandbox data for each entity and Consolidated at 1440 and 1920px (local)
 - [x] Model ties to QuickBooks on fixtures: NI every month, total assets, A − L − E = 0
 - [ ] Preview deployment check (ask before pushing)
-- [ ] Production keys approved; re-check every tab on real books with David (distribution and loan account names, intercompany list)
+- [x] Production keys (CCR Integration, Production tab) in Vercel Production; all three real companies connected on production, Dec 8, 2026. Chart-of-accounts test: 6/6 GET → 200, 969 accounts. (A first attempt failed with "redirect_uri invalid" because the Development Client ID had been pasted; Development keys are checked against the Development redirect list.)
+- [ ] First production sync, map the real chart of accounts, re-sync until net income ties
+- [ ] Re-check every tab on real books with David (distribution and loan account names, intercompany list)
 
 ## Pending: ask David (see docs/decisions.md for the full table)
 Servicing Dashboard sign-in method · tax type per entity · which entity carries the LOC and its limit · minimum-cash policy · default entity · intercompany accounts · privacy and terms wording · official crown SVG.
