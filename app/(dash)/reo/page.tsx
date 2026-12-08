@@ -1,0 +1,111 @@
+import { Fig } from "@/components/Fig";
+import { NoData } from "@/components/NoData";
+import { Card, Kpi, Legend, n0, PageHeader } from "@/components/ui";
+import { C, money as m } from "@/lib/charts";
+import { ENTITIES, getEntity } from "@/lib/entities";
+import { histogram, reoProperties, type Property } from "@/lib/fin/cfo";
+import { currentScope, loadFin } from "@/lib/fin/load";
+import { monthLabel, total } from "@/lib/fin/model";
+import { axis } from "@/lib/fin/view";
+
+export const dynamic = "force-dynamic";
+const CRUMB = "Finance · REO";
+
+const HELD_EDGES = [4, 7, 13];
+const HELD_LABELS = ["0–3 months", "4–6 months", "7–12 months", "Over 12 months"];
+const sumFrom = (v: number[], from: number, to: number) => v.slice(from, to + 1).reduce((a, b) => a + b, 0);
+
+export default async function Reo() {
+  const f = await loadFin(await currentScope());
+  if (!f) return <NoData crumb={CRUMB} title="REO" />;
+  const { asOf, months } = f;
+  const { all, labels, last12 } = axis(f);
+  const { props, unassigned } = reoProperties(f.series, asOf);
+  const held = props.filter((p) => p.status === "Held");
+  const sold = props.filter((p) => p.status === "Sold");
+  if (!props.length) {
+    return <PageHeader crumb={CRUMB} title="No REO in this company" caption="Properties show here from Real Estate Owned accounts or building/land fixed assets. Pick Resources LLC, the Income Fund or Consolidated in the top bar." />;
+  }
+  const end = (p: Property) => (p.sold === null ? asOf : p.sold - 1);
+  const basisNow = (p: Property) => p.basis[end(p)];
+  const carry = (p: Property) => sumFrom(p.costs, p.acquired, end(p));
+  const ttmCost = (p: Property) => total(last12, p.costs);
+  const totalBasis = held.reduce((a, p) => a + basisNow(p), 0);
+  const ttmCosts = props.reduce((a, p) => a + ttmCost(p), 0) + total(last12, unassigned);
+  const run = [asOf - 2, asOf - 1, asOf].filter((i) => i >= 0);
+  const monthlyCarry = (props.reduce((a, p) => a + total(run, p.costs), 0) + total(run, unassigned)) / run.length;
+  const avgHeld = held.length ? held.reduce((a, p) => a + p.monthsHeld, 0) / held.length : 0;
+  const oldest = held[0];
+  const buckets = histogram(held, (p) => p.monthsHeld, HELD_EDGES);
+  const ents = ENTITIES.filter((e) => props.some((p) => p.entity === e.key));
+  const byEntity = ents.map((e, k) => ({ n: e.short, v: all.map((i) => props.filter((p) => p.entity === e.key).reduce((a, p) => a + p.basis[i], 0)), c: C[k] }));
+  const multi = ents.length > 1;
+  const plus = (p: Property) => (p.sincePlus ? "+" : "");
+  const since = (p: Property) => (p.sincePlus ? `before ${monthLabel(months[0])}` : monthLabel(months[p.acquired]));
+  const top = [...held].sort((a, b) => ttmCost(b) - ttmCost(a)).filter((p) => ttmCost(p) > 0).slice(0, 8);
+
+  return (
+    <>
+      <PageHeader crumb={CRUMB} title={`${held.length} REO properties held, ${m(totalBasis)} on the books`}
+        caption={`Held an average of ${avgHeld.toFixed(1)} months${oldest ? `; the longest is ${oldest.name} at ${oldest.monthsHeld}${plus(oldest)} months` : ""}. Holding costs are matched to a property when the expense account names its address.${sold.length ? ` ${sold.length} sold or written off in the window.` : ""}`} />
+      <div className="grid k6">
+        <Kpi l="Properties held" v={String(held.length)} d={multi ? ents.map((e) => `${e.short} ${held.filter((p) => p.entity === e.key).length}`).join(" · ") : `${sold.length} sold in the window`} spark={last12.map((i) => props.filter((p) => Math.abs(p.basis[i]) >= 0.5).length)} />
+        <Kpi l="Book value (cost basis)" v={m(totalBasis)} d={`Average ${m(held.length ? totalBasis / held.length : 0)} per property`} spark={last12.map((i) => props.reduce((a, p) => a + p.basis[i], 0))} />
+        <Kpi l="Average time held" v={`${avgHeld.toFixed(1)} mo`} d={oldest ? `Longest: ${oldest.monthsHeld}${plus(oldest)} mo` : ""} />
+        <Kpi l="Holding costs · TTM" v={m(ttmCosts)} d={total(last12, unassigned) ? `incl. ${m(total(last12, unassigned))} not tied to a property` : "Expenses named for a property"} />
+        <Kpi l="Monthly carry" v={m(monthlyCarry)} d="3-month average holding cost" />
+        <Kpi l="Carry as % of basis" v={totalBasis ? `${((monthlyCarry * 12) / totalBasis * 100).toFixed(1)}%` : "—"} d="Annualized holding cost ÷ book value" />
+      </div>
+
+      <div className="grid g2e">
+        <Card title="REO on the books" meta="cost basis, month end" source={<><code>BalanceSheet</code> Real Estate Owned and building/land accounts</>}>
+          <Fig label="REO cost basis by company" spec={{ kind: "combo", labels, stack: true, bars: byEntity }} />
+          <Legend items={byEntity.map((b) => [b.n, b.c] as [string, string])} />
+        </Card>
+        <Card title="Holding costs" meta="monthly" source={<><code>ProfitAndLoss</code> expense accounts named for a property{unassigned.some((x) => x) ? " + unassigned REO costs" : ""}</>}>
+          <Fig label="REO holding costs by month" spec={{ kind: "combo", labels, stack: true, bars: [
+            ...ents.map((e, k) => ({ n: e.short, v: all.map((i) => props.filter((p) => p.entity === e.key).reduce((a, p) => a + p.costs[i], 0)), c: C[k] })),
+            ...(unassigned.some((x) => x) ? [{ n: "Not tied to a property", v: all.map((i) => unassigned[i]), c: "var(--line)" }] : []),
+          ] }} />
+          <Legend items={[...ents.map((e, k) => [e.short, C[k]] as [string, string]), ...(unassigned.some((x) => x) ? [["Not tied to a property", "var(--line)"] as [string, string]] : [])]} />
+        </Card>
+      </div>
+
+      <div className="grid g2">
+        <Card title="Properties" meta={`${held.length} held${sold.length ? ` · ${sold.length} sold` : ""}`} source={<><code>BalanceSheet</code> REO accounts + <code>ProfitAndLoss</code> costs matched by address</>}>
+          <table className="stack">
+            <thead><tr><th>Property</th>{multi ? <th style={{ textAlign: "left" }}>Company</th> : null}<th style={{ textAlign: "left" }}>Status</th><th style={{ textAlign: "left" }}>On books since</th><th>Months held</th><th>Cost basis</th><th>Holding costs</th><th>All-in cost</th></tr></thead>
+            <tbody>
+              {props.map((p) => (
+                <tr key={`${p.entity}-${p.name}`}>
+                  <td>{p.name}</td>
+                  {multi ? <td style={{ textAlign: "left" }}>{getEntity(p.entity).short}</td> : null}
+                  <td style={{ textAlign: "left" }}>{p.status === "Held" ? <span className="chip ok">Held</span> : <span className="chip off">Sold {p.sold !== null ? monthLabel(months[p.sold]) : ""}</span>}</td>
+                  <td style={{ textAlign: "left" }}>{since(p)}</td>
+                  <td style={{ color: p.status === "Held" && p.monthsHeld >= 12 ? "var(--red)" : undefined }}>{p.monthsHeld}{plus(p)}</td>
+                  <td>{n0(basisNow(p))}</td>
+                  <td>{carry(p) ? n0(carry(p)) : <span className="muted">none matched</span>}</td>
+                  <td>{n0(basisNow(p) + carry(p))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="note" style={{ marginTop: 10 }}>Months held count from when the property&apos;s account first carried a balance in the synced window ({monthLabel(months[0])} on; “+” means it was already held then). Holding costs since then.</p>
+        </Card>
+        <div>
+          <Card title="Time held" meta="properties held now" source="BalanceSheet REO accounts, monthly">
+            <Fig size="s" label="REO by time held" spec={{ kind: "combo", labels: HELD_LABELS, f: "n0", bars: [{ n: "Properties", v: buckets, c: C[1] }] }} />
+          </Card>
+          <div style={{ height: 18 }} />
+          <Card title="Costliest to hold" meta="last 12 months" source="ProfitAndLoss costs matched by address">
+            {top.length ? (
+              <table className="stack"><tbody>
+                {top.map((p) => <tr key={`${p.entity}-${p.name}`}><td>{p.name}</td><td className="bar-cell" style={{ textAlign: "left" }}><i style={{ width: `${(ttmCost(p) / ttmCost(top[0])) * 100}%` }} /><span>{m(ttmCost(p))}</span></td></tr>)}
+              </tbody></table>
+            ) : <p className="muted empty">No holding costs matched to a property yet. Name REO expense accounts with the property address (as Resources does: “REO Holding Costs: REO - 123 Main St”) and they appear here.</p>}
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

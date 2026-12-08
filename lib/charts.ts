@@ -3,7 +3,7 @@
 // redraws on resize. Every text value goes through esc(). Specs are plain
 // data so server components can pass them to the client.
 
-export type Fmt = "money" | "pct0" | "pct1" | "pct2" | "x2";
+export type Fmt = "money" | "pct0" | "pct1" | "pct2" | "x2" | "n0";
 
 export const esc = (s: unknown) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -15,7 +15,7 @@ export const money = (v: number) => {
 };
 export const pct = (v: number, d = 1) => `${v < 0 ? "−" : ""}${(Math.abs(v) * 100).toFixed(d)}%`;
 export const fmt = (f: Fmt | undefined, v: number) =>
-  f === "pct0" ? pct(v, 0) : f === "pct1" ? pct(v, 1) : f === "pct2" ? pct(v, 2) : f === "x2" ? `${v.toFixed(2)}×` : money(v);
+  f === "pct0" ? pct(v, 0) : f === "pct1" ? pct(v, 1) : f === "pct2" ? pct(v, 2) : f === "x2" ? `${v.toFixed(2)}×` : f === "n0" ? Math.round(v).toLocaleString("en-US") : money(v);
 
 function nice(mx: number) {
   if (mx <= 0) return 1;
@@ -139,11 +139,25 @@ function waterfall(W: number, H: number, o: WaterfallSpec): string {
     const x = pl + i * bw + bw * 0.15, c = b.t ? "var(--c1)" : b.v >= 0 ? "var(--c3)" : "var(--red)";
     g += `<rect x="${x}" width="${bw * 0.7}" y="${Math.min(Y(b.a), Y(b.b))}" height="${Math.max(1, Math.abs(Y(b.a) - Y(b.b)))}" fill="${c}" data-tip="${esc(`<b>${esc(b.n)}</b><br>${esc(money(b.v))}`)}"/>`;
     if (bw > 46) g += `<text x="${x + bw * 0.35}" y="${Math.min(Y(b.a), Y(b.b)) - 5}" text-anchor="middle" style="fill:var(--ink);font-weight:600">${esc(money(b.v))}</text>`;
-    const words = b.n.split(" ");
-    g += `<text x="${pl + i * bw + bw / 2}" y="${H - 24}" text-anchor="middle">${esc(W < 640 ? words[0] : words.slice(0, 2).join(" "))}</text>`;
-    if (W >= 640 && words.length > 2) g += `<text x="${pl + i * bw + bw / 2}" y="${H - 10}" text-anchor="middle">${esc(words.slice(2).join(" "))}</text>`;
+    const [l1, l2] = wrap2(b.n, Math.max(4, Math.floor(bw / 6.2)));
+    g += `<text x="${pl + i * bw + bw / 2}" y="${H - 24}" text-anchor="middle">${esc(l1)}</text>`;
+    if (l2) g += `<text x="${pl + i * bw + bw / 2}" y="${H - 10}" text-anchor="middle">${esc(l2)}</text>`;
   });
   return g;
+}
+
+/** Splits a label into at most two lines of about `max` characters, ending the second with "…" if it's cut. */
+export function wrap2(text: string, max: number): [string, string] {
+  const words = text.split(" ");
+  const lines: string[] = [""];
+  for (const w of words) {
+    const cur = lines[lines.length - 1];
+    if (!cur || (cur + " " + w).length <= max) lines[lines.length - 1] = cur ? `${cur} ${w}` : w;
+    else lines.push(w);
+  }
+  const cut = (x: string) => (x.length > max ? `${x.slice(0, Math.max(1, max - 1))}…` : x);
+  const rest = lines.slice(1).join(" ");
+  return [cut(lines[0]), rest ? (rest.length > max ? `${rest.slice(0, Math.max(1, max - 1))}…` : rest) : ""].map((x, k) => (k === 0 ? cut(x) : x)) as [string, string];
 }
 
 /** Static sparkline (no sizing needed). */

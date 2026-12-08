@@ -23,3 +23,12 @@ describe("view helpers", () => {
     expect(periodIdx(months, asOf, "YTD")).toHaveLength(11);
   });
 });
+
+import { wrap2 } from "@/lib/charts";
+describe("wrap2", () => {
+  it("wraps chart labels onto two lines and cuts the rest", () => {
+    expect(wrap2("Other operating expense", 12)).toEqual(["Other", "operating e…"]);
+    expect(wrap2("Other operating expense", 16)).toEqual(["Other operating", "expense"]);
+    expect(wrap2("Net income", 20)).toEqual(["Net income", ""]);
+  });
+});

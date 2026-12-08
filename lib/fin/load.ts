@@ -36,6 +36,23 @@ export type OpenItemRow = { entity: EntityKey; kind: string; txnId: string; docN
 export type VendorRow = { entity: EntityKey; vendorId: string; vendorName: string; is1099: boolean; period: string; amount: number };
 export type AccountRow = { entity: EntityKey; accountId: string; name: string; accountType: string | null; active: boolean; currentBalance: number | null };
 
+/** One account's monthly amounts (P&L: activity; BS: month-end balance), aligned to FinData.months. */
+export type AcctSeries = {
+  entity: EntityKey;
+  accountId: string;
+  name: string;
+  /** Full QuickBooks name with parents, "Parent:Child". */
+  path: string;
+  type: string | null;
+  subtype: string | null;
+  st: "PL" | "BS";
+  /** Effective dashboard mapping (admin, inherited or automatic). */
+  group: string | null;
+  line: string | null;
+  ic: boolean;
+  v: number[];
+};
+
 export type EntityData = {
   entity: EntityKey;
   realmId: string;
@@ -56,6 +73,8 @@ export type EntityData = {
   inputs: InputValues;
   /** P&L amount per account for this calendar year's complete months (uncategorized checks). */
   plYtd: Map<string, number>;
+  /** Per-account monthly series for accounts with any activity or balance, on this entity's months. */
+  series: AcctSeries[];
 };
 
 export type FinData = {
@@ -71,6 +90,8 @@ export type FinData = {
   missing: EntityKey[];
   lastSync: { at: Date; status: string } | null;
   stale: boolean;
+  /** Per-account series for every entity in scope, aligned to `months`. */
+  series: AcctSeries[];
 };
 
 const num = (v: string | number | null) => (v === null ? null : Number(v));
@@ -128,6 +149,26 @@ async function loadEntity(entity: EntityKey, year: number, autoIc?: Map<string, 
   const plYtd = new Map<string, number>();
   for (const x of input.pl) if (x.periodStart >= yStart && x.periodStart <= months[cut]) plYtd.set(x.accountId, (plYtd.get(x.accountId) ?? 0) + x.amount);
   const active = new Set(input.pl.concat(input.bs).map((f) => f.accountId));
+  const mIdx = new Map(months.map((m, i) => [m, i]));
+  const byAcct = new Map<string, AcctSeries>();
+  const acctById = new Map(accts.map((y) => [y.accountId, y]));
+  for (const [facts, st] of [[input.pl, "PL"], [input.bs, "BS"]] as const) {
+    for (const x of facts) {
+      const i = mIdx.get(x.periodStart);
+      const a = acctById.get(x.accountId);
+      if (i === undefined || !a || !x.amount) continue;
+      const k = `${st}:${x.accountId}`;
+      let r = byAcct.get(k);
+      if (!r) {
+        const mp = resolved.get(x.accountId);
+        r = { entity, accountId: a.accountId, name: a.name, path: a.fullyQualifiedName ?? a.name, type: a.accountType, subtype: a.accountSubtype, st,
+          group: mp?.group ?? null, line: mp?.line ?? null, ic: !!mp?.isIntercompany, v: months.map(() => 0) };
+        byAcct.set(k, r);
+      }
+      r.v[i] += x.amount;
+    }
+  }
+  const series = [...byAcct.values()];
   const unmappedWithActivity = accounts.filter((a) => active.has(a.accountId) && !resolved.has(a.accountId)).length;
 
   return {
@@ -140,7 +181,7 @@ async function loadEntity(entity: EntityKey, year: number, autoIc?: Map<string, 
     openItems: items.map((o) => ({ entity, kind: o.kind, txnId: o.txnId, docNumber: o.docNumber, party: o.party, dueDate: o.dueDate, balance: Number(o.balance), memo: o.memo })),
     vendors: vendors.map((v) => ({ entity, vendorId: v.vendorId, vendorName: v.vendorName, is1099: v.is1099, period: v.period, amount: Number(v.amount) })),
     bookCloseDate: prefs[0]?.bookCloseDate ?? null,
-    inputs, plYtd,
+    inputs, plYtd, series,
   };
 }
 
@@ -169,9 +210,16 @@ export const loadFin = cache(async (scope: Scope): Promise<FinData | null> => {
   const oldest = Math.min(...entities.map((e) => e.syncedAt.getTime()));
   return {
     scope, label: scopeLabel(scope), today, months, asOf: lastCompleteMonth(months, today), ledger, s: derive(ledger), entities, missing, lastSync,
+    series: entities.flatMap((e) => e.series.map((r) => ({ ...r, v: alignTo(r.v, e.ledger.months, months) }))),
     stale: Date.now() - oldest > STALE_MS || lastSync?.status === "failed",
   };
 });
+
+/** Re-indexes one series from `from` months onto `to` months (missing months become 0). */
+function alignTo(v: number[], from: string[], to: string[]): number[] {
+  if (from.join() === to.join()) return v;
+  return to.map((m) => { const p = from.indexOf(m); return p < 0 ? 0 : v[p]; });
+}
 
 /** Re-indexes a ledger onto `months` (missing months become 0). */
 function realign(l: Ledger, months: string[]): Ledger {

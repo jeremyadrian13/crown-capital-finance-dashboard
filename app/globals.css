@@ -199,3 +199,20 @@ td.i { padding-left: 24px; }
 .entlist a:hover { background: #2a2620; }
 .entlist a.on { color: var(--gold); }
 .banner.stale { background: color-mix(in srgb, var(--red) 10%, var(--cream)); color: var(--red); }
+
+/* ---- CFO tabs (Executive, Portfolio, Capital, REO, Decisions) ---- */
+.k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.scn { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); gap: 28px; }
+@media (max-width: 1000px) { .scn { grid-template-columns: minmax(0, 1fr); } }
+.scn-in { display: flex; flex-direction: column; gap: 14px; }
+.scn-out .grid { margin-bottom: 12px; }
+.sl { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--slate); }
+.sl-l { display: flex; justify-content: space-between; gap: 12px; }
+.sl-l b { font: 600 13px var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; }
+.sl input[type="range"] { width: 100%; accent-color: var(--gold-deep); }
+table.heat td, table.heat th { text-align: center; }
+table.heat td:first-child, table.heat th:first-child { text-align: left; }
+table.heat td { font-weight: 500; }
+.bar-cell { position: relative; min-width: 120px; }
+.bar-cell i { position: absolute; left: 0; top: 50%; height: 8px; transform: translateY(-50%); background: color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 1px; }
+.bar-cell span { position: relative; }
