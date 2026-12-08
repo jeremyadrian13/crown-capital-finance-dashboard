@@ -25,7 +25,7 @@ Internal finance dashboard for Crown Capital Resources (San Antonio, Texas). Rea
 - Line of credit limit and minimum cash are entered later in `manual_input` per entity. Until then, placeholders ($4.0M / $750K) are shown, labeled "placeholder".
 - Tax treatment per entity is pending David. The REIT probably isn't pass-through.
 - Sync runs **once a day** (Vercel Cron). Lendr tie-outs are deferred to Phase 4.
-- Domain: **financials.crowncapitalresources.com**. Production QBO redirect: `https://financials.crowncapitalresources.com/api/qbo/callback`.
+- Domain: **crown-capital-finance-dashboard.vercel.app** (Vercel's production address, matching the other Crown dashboards; the custom `financials.` subdomain was dropped Dec 8, 2026). Production QBO redirect: `https://crown-capital-finance-dashboard.vercel.app/api/qbo/callback`.
 - Sign-in: Auth.js v5 + Microsoft Entra ID, single tenant plus `ALLOWED_EMAILS` (pending David's confirmation that this matches the Servicing Dashboard).
 
 ## Stack and conventions

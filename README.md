@@ -24,7 +24,7 @@ Every API call is logged to `qbo_api_call`, and every connect, refresh and disco
 2. **Migrations:** `DATABASE_URL=… npm run db:migrate` (applies everything in `drizzle/`).
 3. **Entra ID app registration** (Azure portal → App registrations):
    - Single tenant (Crown Capital only).
-   - Redirect URIs (Web): `http://localhost:3000/api/auth/callback/microsoft-entra-id` and `https://financials.crowncapitalresources.com/api/auth/callback/microsoft-entra-id`. Add the Vercel preview domain if you use one.
+   - Redirect URIs (Web): `http://localhost:3000/api/auth/callback/microsoft-entra-id` and `https://crown-capital-finance-dashboard.vercel.app/api/auth/callback/microsoft-entra-id`. Add the Vercel preview domain if you use one.
    - Copy the client ID, a client secret, and the issuer `https://login.microsoftonline.com/<TENANT_ID>/v2.0`.
 4. **Intuit app** (developer.intuit.com, shared company login): create *Crown Capital Finance Dashboard*, **Accounting scope only**. Under Development keys, add the redirect URI `http://localhost:3000/api/qbo/callback`.
    - Intuit's sandbox: create **three sandbox companies** (one per entity), because one QuickBooks company can only be connected to one entity.

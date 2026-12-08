@@ -131,3 +131,13 @@ Small departures from HANDOFF.md made during the build, and why:
 | Tax estimates | Per entity: quarter net income × `tax_rate`; REIT on undistributed income; C-corp/REIT due Dec 15 for Q4 | Paid status can't be read from QuickBooks; tax type per entity pending David. |
 | 1099 threshold | $2,000 for 2026 payments | Confirm with the CPA. W-9 status isn't in QuickBooks; investor 1099-INT comes from Lendr (Phase 4). |
 | Budget | Sum of each in-scope entity's `budget_<year>` for the YTD months | Empty state until a budget is entered. |
+
+
+## Dec 8, 2026: production address
+
+| Item | Choice | Why |
+|---|---|---|
+| Production URL | `https://crown-capital-finance-dashboard.vercel.app` instead of `financials.crowncapitalresources.com` | Matches the other Crown dashboards (e.g. `crown-investor-dashboard.vercel.app`) and needs no DNS change. Vercel Deployment Protection doesn't apply to the production `.vercel.app` address, so the legal pages are public and the app goes straight to Microsoft sign-in. Previews stay protected. |
+| Production database | Separate free Neon database `crown-finance-prod` (iad1), connected to Production only with the `PROD_` prefix; the app prefers `PROD_DATABASE_URL` | Real books never share the sandbox database. Migrations applied Dec 8, 2026; it starts empty. |
+| Production encryption key | Own `TOKEN_ENCRYPTION_KEY` for Production (generated straight into Vercel, never displayed); Preview and Development keep the old one | Sandbox tokens can't decrypt production ones and vice versa. |
+| Intuit production keys | Reuse the already-approved Intuit app (set up for the older `ccr-accounting-dashboard` project); add this project's callback to its production redirect URIs | No new application needed. The older project is left running. |
