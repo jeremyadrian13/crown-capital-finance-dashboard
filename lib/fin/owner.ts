@@ -183,3 +183,15 @@ export function byMonth<T extends { date: string }>(months: string[], items: T[]
   for (const x of items) { const i = idx.get(x.date.slice(0, 7)); if (i !== undefined) out[i] += v(x); }
   return out;
 }
+
+/** URL-friendly owner key: "Alex Q Sample" → "alex-sample" (first and last name). */
+export function ownerSlug(owner: string): string {
+  const t = tokens(owner);
+  return (t.length > 1 ? [t[0], t.at(-1)!] : t).join("-");
+}
+
+/** The owner a `?o=` value picks (by slug); the first owner by default. */
+export function pickOwner(owners: string[], o: string | undefined): number {
+  const k = owners.findIndex((x) => ownerSlug(x) === (o ?? "").toLowerCase());
+  return k >= 0 ? k : 0;
+}

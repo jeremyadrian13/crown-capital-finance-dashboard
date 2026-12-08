@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byMonth, fundCapital, namesOwner, ownerComp, parseOwnerNames, parseSplit, partnerDistributions, reimbursements, type GlRow } from "@/lib/fin/owner";
+import { byMonth, fundCapital, namesOwner, ownerSlug, pickOwner, ownerComp, parseOwnerNames, parseSplit, partnerDistributions, reimbursements, type GlRow } from "@/lib/fin/owner";
 
 const months = ["2026-01-01", "2026-02-01", "2026-03-01"];
 const owners = ["Alex Q Sample", "Bea Example"];
@@ -79,6 +79,13 @@ describe("owner compensation", () => {
     expect(moves.map((x) => [x.owner, x.kind, x.amount, x.fromResources])).toEqual([
       [0, "In", 50_000, false], [0, "Out", -20_000, false], [0, "Journal entry", 412.34, false], [1, "In", 30_000, true],
     ]);
+  });
+  it("picks the owner from the link", () => {
+    expect(ownerSlug("Alex Q Sample")).toBe("alex-sample");
+    expect(pickOwner(owners, "bea-example")).toBe(1);
+    expect(pickOwner(owners, "BEA-EXAMPLE")).toBe(1);
+    expect(pickOwner(owners, "nobody")).toBe(0);
+    expect(pickOwner(owners, undefined)).toBe(0);
   });
   it("reads owner names from the settings box", () => {
     expect(parseOwnerNames(" Alex Q  Sample \nBea Example, alex q sample\n")).toEqual(["Alex Q Sample", "Bea Example"]);

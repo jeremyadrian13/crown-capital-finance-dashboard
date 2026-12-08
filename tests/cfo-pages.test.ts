@@ -103,8 +103,13 @@ describe("CFO tabs render with data", () => {
     expect(await html("pnl")).toContain("How the companies combine");
     expect(await html("pnl")).toContain("Example Sister Co Management Fee");
     const oc = await html("owner-comp");
-    expect(oc).toContain("Effective compensation of");
+    expect(oc).toContain("Alex Sample: ");
     expect(oc).toContain("Partner distributions from");
-    expect(oc).toContain("Alex Sample");
+    expect(oc).toContain("paid in by");
+    expect(oc).toContain('href="/owner-comp?o=bea-example"');
+    const Page = (await pages["owner-comp"]()).default as (p: { searchParams: Promise<Record<string, string>> }) => Promise<React.ReactElement>;
+    const bea = renderToString(await Page({ searchParams: Promise.resolve({ o: "bea-example" }) }));
+    expect(bea).toContain("Bea Example: ");
+    expect(bea).toMatch(/No capital account named for (<!-- -->)?Bea Example/);
   });
 });
