@@ -142,6 +142,8 @@ describe("CFO tabs render with data", () => {
     expect(ex).toContain("Other: Training › Example Course");
     expect(ex).toContain("Other (unassigned)");
     expect(ex).not.toMatch(/<div>Other<span/);
+    expect(pnl).toContain("Other: Training › Example Course");
+    expect(pnl).not.toContain('<td class="i">Other</td>');
     const oc = await html("owner-comp");
     expect(oc).toContain("Alex Sample: ");
     expect(oc).toContain("Partner distributions from");

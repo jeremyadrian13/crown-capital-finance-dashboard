@@ -6,7 +6,7 @@ import { getEntity } from "@/lib/entities";
 import { capacity, netIncomeDrivers, ratios, rollingRatio } from "@/lib/fin/cfo";
 import { currentScope, loadFin } from "@/lib/fin/load";
 import { derive, key, monthName, periodIdx, PERIODS, priorYear, total, type PeriodKey } from "@/lib/fin/model";
-import { axis, isPeriod, periodLabel, scopeInputs } from "@/lib/fin/view";
+import { axis, isPeriod, opexDetail, periodLabel, scopeInputs } from "@/lib/fin/view";
 
 export const dynamic = "force-dynamic";
 const CRUMB = "Finance · Executive";
@@ -44,7 +44,7 @@ export default async function Executive({ searchParams }: { searchParams: Promis
 
   // Month-over-month drivers of net income.
   const j = Math.max(0, asOf - 1);
-  const drv = netIncomeDrivers(f.ledger, asOf, j);
+  const drv = netIncomeDrivers(f.ledger, asOf, j, 5, opexDetail(f));
   const bridge = [
     { n: `${monthName(months[j]).slice(0, 3)} net income`, v: drv.prior, t: true },
     ...drv.drivers.map((d) => ({ n: d.label, v: d.v })),

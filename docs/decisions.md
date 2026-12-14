@@ -190,4 +190,4 @@ Five tabs added after Overview/Lending/Cash, all computed from synced QuickBooks
   - P&L columns: each month, Total, Prior year (same months a year earlier) and Change. For a month in progress the prior-year column is the full month.
   - Balance Sheet columns: the month-end before the range (opening), each month-end in the range, and Change (last − opening). KPIs are at the range's last month.
 - **Balance Sheet:** removed the Funding structure card and the Investor-funded share KPI (and its caption sentence).
-- **Expenses:** the catch-all "Other" category is replaced by the QuickBooks accounts mapped to it ("Other: <account>"), in every card. Any amount the accounts don't explain shows as "Other (unassigned)".
+- **Expenses and P&L:** the catch-all "Other" operating expense is replaced by the QuickBooks accounts mapped to it ("Other: <account>"), on the Expenses tab, the P&L operating expenses section, Executive "What changed" and the Overview alerts and headline. Any amount the accounts don't explain shows as "Other (unassigned)".

@@ -60,7 +60,7 @@ export function alerts(f: FinData): Alert[] {
 
   // Operating expense categories well above their 3-month average.
   if (asOf >= 3) {
-    for (const { line, v } of groupLines(f.ledger, "opex")) {
+    for (const { line, v } of opexDetail(f)) {
       const avg = (v[asOf - 1] + v[asOf - 2] + v[asOf - 3]) / 3, cur = v[asOf];
       if (avg > 0 && cur > avg * 1.25 && cur - avg > 1000)
         out.push({ level: "r", title: `${line === "Other" ? "Other operating expense" : line} ran ${pc(cur / avg - 1, 0)} above its 3-month average`, detail: `${m(cur)} in ${mon} vs ${m(avg)} average. Review the vendor detail on the Expenses tab.`, href: "/expenses" });
@@ -120,12 +120,12 @@ export function overviewHeadline(f: FinData): { title: string; caption: string }
     : `${mon} net income of ${m(s.ni[i])}, ${up ? "up" : "down"} ${delta} on ${prevMon}`;
   const rev = groupLines(f.ledger, "revenue");
   const dk = [...rev].sort((a, b) => Math.abs(b.v[i] - b.v[j]) - Math.abs(a.v[i] - a.v[j]))[0];
-  const ox = [...groupLines(f.ledger, "opex")].sort((a, b) => (b.v[i] - b.v[j]) - (a.v[i] - a.v[j]))[0];
+  const ox = [...opexDetail(f)].sort((a, b) => (b.v[i] - b.v[j]) - (a.v[i] - a.v[j]))[0];
   const dc = s.cof[i] + s.opex[i] - (s.cof[j] + s.opex[j]);
   const parts = [
     `Revenue of ${m(s.rev[i])} was ${s.rev[i] >= s.rev[j] ? "up" : "down"} ${m(Math.abs(s.rev[i] - s.rev[j]))} from ${prevMon}` +
       (dk && Math.abs(dk.v[i] - dk.v[j]) >= 1 ? `, mostly ${dk.line.toLowerCase()} (${m(dk.v[i] - dk.v[j])}).` : "."),
-    `Costs ${dc >= 0 ? "rose" : "fell"} ${m(Math.abs(dc))}` + (ox && ox.v[i] - ox.v[j] >= 1 ? `; the biggest increase was ${ox.line === "Other" ? "other operating expense" : ox.line.toLowerCase()}.` : "."),
+    `Costs ${dc >= 0 ? "rose" : "fell"} ${m(Math.abs(dc))}` + (ox && ox.v[i] - ox.v[j] >= 1 ? `; the biggest increase was ${ox.line.startsWith("Other") ? ox.line.replace(/^Other: /, "") : ox.line.toLowerCase()}.` : "."),
   ];
   if (s.notesRec[i] > 0) {
     const y = s.bookAvg[i] ? (s.interest[i] / s.bookAvg[i]) * 12 : null;

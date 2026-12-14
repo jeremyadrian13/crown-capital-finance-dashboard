@@ -6,7 +6,7 @@ import { C, money as m, pct as pc } from "@/lib/charts";
 import { getEntity } from "@/lib/entities";
 import { currentScope, loadFin } from "@/lib/fin/load";
 import { derive, monthLabel, priorYear, total } from "@/lib/fin/model";
-import { colLabel, groupLines, isPartial, nonZero, pickRange } from "@/lib/fin/view";
+import { colLabel, groupLines, isPartial, nonZero, opexDetail, pickRange } from "@/lib/fin/view";
 
 export const dynamic = "force-dynamic";
 const CRUMB = "Finance · Profit & Loss";
@@ -27,8 +27,9 @@ export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?
   const units = (u?: string) => { const p = new URLSearchParams(Object.entries({ p: q.p, from: q.from, to: q.to, u }).filter((e): e is [string, string] => !!e[1])).toString(); return p ? `/pnl?${p}` : "/pnl"; };
   const rangeTxt = r.preset === "year" ? `${months[r.to].slice(0, 4)} to date` : r.preset === "last-year" ? months[r.from].slice(0, 4) : r.label;
 
+  // Operating expense shows "Other" split into the QuickBooks accounts behind it.
   const section = (group: string, cost: boolean): Row[] =>
-    nonZero(groupLines(ledger, group), shown).map((r) => ({ kind: "", name: r.line, v: r.v, cost }));
+    nonZero(group === "opex" ? opexDetail(f) : groupLines(ledger, group), shown).map((r) => ({ kind: "", name: r.line, v: r.v, cost }));
   const otherInc = section("other_income", false), otherExp = section("other_expense", true);
   const rows: Row[] = [
     { kind: "h", name: "Revenue" }, ...section("revenue", false), { kind: "t", name: "Total revenue", v: s.rev },

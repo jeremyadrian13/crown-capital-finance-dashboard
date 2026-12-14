@@ -63,14 +63,17 @@ export function capacity(s: Series, i: number, minCash: number, locLimit: number
 
 export type Driver = { label: string; v: number };
 
-/** Change in net income from month j to month i, by dashboard line, largest first; the rest folds into "Everything else". */
-export function netIncomeDrivers(l: Ledger, i: number, j: number, top = 5): { prior: number; now: number; drivers: Driver[] } {
+/**
+ * Change in net income from month j to month i, by dashboard line, largest first; the rest folds into "Everything else".
+ * `opex` replaces the operating expense lines (e.g. with "Other" split by account).
+ */
+export function netIncomeDrivers(l: Ledger, i: number, j: number, top = 5, opex?: { line: string; v: number[] }[]): { prior: number; now: number; drivers: Driver[] } {
   const rows: Driver[] = [];
   let prior = 0, now = 0;
   for (const g of DASHBOARD_GROUPS) {
     if (g.statement !== "PL") continue;
-    for (const ln of g.lines) {
-      const v = l.pl[key(g.key, ln)];
+    const list = g.key === "opex" && opex ? opex : g.lines.map((ln) => ({ line: ln, v: l.pl[key(g.key, ln)] }));
+    for (const { line: ln, v } of list) {
       if (!v) continue;
       const a = v[j] * g.direction, b = v[i] * g.direction;
       prior += a; now += b;
