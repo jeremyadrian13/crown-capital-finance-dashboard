@@ -1,26 +1,31 @@
 import { Fig } from "@/components/Fig";
+import { RangePicker } from "@/components/RangePicker";
 import { NoData } from "@/components/NoData";
 import { Card, Legend, n0, PageHeader, Seg } from "@/components/ui";
 import { C, money as m, pct as pc } from "@/lib/charts";
 import { getEntity } from "@/lib/entities";
 import { currentScope, loadFin } from "@/lib/fin/load";
-import { derive, monthLabel, periodIdx, priorYear, total } from "@/lib/fin/model";
-import { groupLines, nonZero } from "@/lib/fin/view";
+import { derive, monthLabel, priorYear, total } from "@/lib/fin/model";
+import { colLabel, groupLines, isPartial, nonZero, pickRange } from "@/lib/fin/view";
 
 export const dynamic = "force-dynamic";
 const CRUMB = "Finance · Profit & Loss";
 
 type Row = { kind: "h" | "" | "t" | "gt"; name: string; v?: number[]; cost?: boolean };
 
-export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?: string }> }) {
-  const pctMode = (await searchParams).u === "pct";
+export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?: string; p?: string; from?: string; to?: string }> }) {
+  const q = await searchParams;
+  const pctMode = q.u === "pct";
   const f = await loadFin(await currentScope());
   if (!f) return <NoData crumb={CRUMB} title="Profit & Loss" />;
-  const { s, asOf, months, ledger } = f;
-  const last12 = periodIdx(months, asOf, "TTM");
-  const ytd = periodIdx(months, asOf, "YTD"), pytd = priorYear(ytd);
-  const shown = [...last12, ...ytd, ...pytd];
-  const year = months[asOf].slice(0, 4), pyear = String(Number(year) - 1);
+  const { s, months, ledger } = f;
+  // The selected range (default: this year through the current month, in progress) and the same months a year earlier.
+  const r = pickRange(f, q);
+  const cols = r.ix, ytd = cols, pytd = priorYear(cols);
+  const shown = [...cols, ...pytd];
+  const partial = isPartial(f, r.to);
+  const units = (u?: string) => { const p = new URLSearchParams(Object.entries({ p: q.p, from: q.from, to: q.to, u }).filter((e): e is [string, string] => !!e[1])).toString(); return p ? `/pnl?${p}` : "/pnl"; };
+  const rangeTxt = r.preset === "year" ? `${months[r.to].slice(0, 4)} to date` : r.preset === "last-year" ? months[r.from].slice(0, 4) : r.label;
 
   const section = (group: string, cost: boolean): Row[] =>
     nonZero(groupLines(ledger, group), shown).map((r) => ({ kind: "", name: r.line, v: r.v, cost }));
@@ -41,18 +46,19 @@ export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?
     const r = total(ix, s.rev);
     return r ? pc(a / r) : "—";
   };
-  const yoy = (r: Row) => {
+  const yoy = (x: Row) => {
     if (!pytd.length) return null;
-    const a = total(ytd, r.v!), b = total(pytd, r.v!);
+    const a = total(ytd, x.v!), b = total(pytd, x.v!);
     if (!b) return null;
-    return <span className={(a >= b) !== !!r.cost ? "up" : "dn"}>{a >= b ? "+" : "−"}{pc(Math.abs(a / b - 1))}</span>;
+    return <span className={(a >= b) !== !!x.cost ? "up" : "dn"}>{a >= b ? "+" : "−"}{pc(Math.abs(a / b - 1))}</span>;
   };
 
   const niY = total(ytd, s.ni), niP = pytd.length ? total(pytd, s.ni) : null;
+  const span = r.preset === "year" ? "this year" : `for ${rangeTxt}`;
   const title = niP && niY > 0 && niP > 0
-    ? `Net income is ${niY >= niP ? "up" : "down"} ${pc(Math.abs(niY / niP - 1))} year to date on ${m(total(ytd, s.rev))} of revenue`
-    : `Year-to-date net income of ${m(niY)} on ${m(total(ytd, s.rev))} of revenue`;
-  const all = months.slice(0, asOf + 1).map((_, i) => i);
+    ? `Net income is ${niY >= niP ? "up" : "down"} ${pc(Math.abs(niY / niP - 1))} ${r.preset === "year" ? "year to date" : `for ${rangeTxt}`} on ${m(total(ytd, s.rev))} of revenue`
+    : `Net income of ${m(niY)} ${span} on ${m(total(ytd, s.rev))} of revenue`;
+  const all = cols;
   const labels = all.map((i) => monthLabel(months[i]));
   const revLines = nonZero(groupLines(ledger, "revenue"), all);
   const mg = (num: number[]) => all.map((i) => (s.rev[i] ? num[i] / s.rev[i] : 0));
@@ -73,24 +79,27 @@ export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?
   return (
     <>
       <PageHeader crumb={CRUMB} title={title}
-        caption="Monthly accrual P&L, mapped from the QuickBooks chart of accounts into lender categories. Cost of funds sits above the line so gross profit reads as net lending income.">
-        <Seg label="Units" items={[{ href: "/pnl", text: "Dollars", on: !pctMode }, { href: "/pnl?u=pct", text: "% of revenue", on: pctMode }]} />
+        caption={<>Monthly accrual P&amp;L, mapped from the QuickBooks chart of accounts into lender categories. Cost of funds sits above the line so gross profit reads as net lending income.{partial ? <> {monthLabel(months[r.to])} is the month in progress, through the last sync; its prior-year column is the full month.</> : null}</>}>
+        <div className="hd-r">
+          <RangePicker path="/pnl" f={f} r={r} keep={{ u: q.u }} />
+          <Seg label="Units" items={[{ href: units(), text: "Dollars", on: !pctMode }, { href: units("pct"), text: "% of revenue", on: pctMode }]} />
+        </div>
       </PageHeader>
-      <Card title="Income statement" meta={`${monthLabel(months[last12[0]])} – ${monthLabel(months[asOf])} · YTD vs prior YTD`}
+      <Card title="Income statement" meta={`${r.label} · vs the same months a year earlier`}
         source={<><code>ProfitAndLoss?summarize_column_by=Month&amp;accounting_method=Accrual</code> + account map</>}>
         <div className="scroll">
           <table className="pnl">
-            <thead><tr><th>Account group</th>{last12.map((i) => <th key={i}>{monthLabel(months[i])}</th>)}<th>YTD {year}</th><th>YTD {pyear}</th><th>YoY</th></tr></thead>
+            <thead><tr><th>Account group</th>{cols.map((i) => <th key={i} className={isPartial(f, i) ? "mtd" : undefined}>{colLabel(f, i)}</th>)}<th>Total</th><th>Prior year</th><th>Change</th></tr></thead>
             <tbody>
-              {rows.map((r, k) => r.kind === "h"
-                ? <tr key={k} className="h"><td colSpan={last12.length + 4}>{r.name}</td></tr>
+              {rows.map((row, k) => row.kind === "h"
+                ? <tr key={k} className="h"><td colSpan={cols.length + 4}>{row.name}</td></tr>
                 : (
-                  <tr key={k} className={r.kind || undefined}>
-                    <td className={r.kind ? undefined : "i"}>{r.name}</td>
-                    {last12.map((i) => <td key={i}>{cell(r.v!, [i])}</td>)}
-                    <td><b>{cell(r.v!, ytd)}</b></td>
-                    <td>{pytd.length ? cell(r.v!, pytd) : "—"}</td>
-                    <td>{yoy(r)}</td>
+                  <tr key={k} className={row.kind || undefined}>
+                    <td className={row.kind ? undefined : "i"}>{row.name}</td>
+                    {cols.map((i) => <td key={i} className={isPartial(f, i) ? "mtd" : undefined}>{cell(row.v!, [i])}</td>)}
+                    <td><b>{cell(row.v!, ytd)}</b></td>
+                    <td>{pytd.length ? cell(row.v!, pytd) : "—"}</td>
+                    <td>{yoy(row)}</td>
                   </tr>
                 ))}
             </tbody>
@@ -99,7 +108,7 @@ export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?
       </Card>
       {combined ? (
         <div style={{ marginTop: 18 }}>
-          <Card title="How the companies combine" meta={`YTD ${year}`} source={<><code>ProfitAndLoss</code> per company + intercompany flags</>}>
+          <Card title="How the companies combine" meta={r.label} source={<><code>ProfitAndLoss</code> per company + intercompany flags</>}>
             <table className="stack">
               <thead><tr><th style={{ textAlign: "left" }}></th>{recon.map(({ e }) => <th key={e.entity}>{getEntity(e.entity).short}</th>)}<th>Intercompany removed</th><th>Combined</th></tr></thead>
               <tbody>

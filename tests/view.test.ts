@@ -1,13 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { delta, nextEstimateDue } from "@/lib/fin/view";
+import { delta, pickRange } from "@/lib/fin/view";
 import { periodIdx } from "@/lib/fin/model";
 import { pct } from "@/lib/charts";
 
 describe("view helpers", () => {
-  it("finds the next federal estimate due date", () => {
-    expect(nextEstimateDue("2026-12-07")).toBe("2027-01-15");
-    expect(nextEstimateDue("2026-04-15")).toBe("2026-06-15");
-    expect(nextEstimateDue("2026-01-02")).toBe("2026-01-15");
+  it("picks a month range, defaulting to this year through the current month", () => {
+    // Dec 2024 .. Dec 2026; Nov 2026 is the last complete month.
+    const months = Array.from({ length: 25 }, (_, i) => new Date(Date.UTC(2024, 11 + i, 1)).toISOString().slice(0, 10));
+    const f = { months, asOf: 23 };
+    const y = pickRange(f, {});
+    expect([y.preset, months[y.from], months[y.to], y.ix.length]).toEqual(["year", "2026-01-01", "2026-12-01", 12]);
+    expect(y.label).toBe("Jan 26 – Dec 26 to date");
+    const ly = pickRange(f, { p: "last-year" });
+    expect([months[ly.from], months[ly.to]]).toEqual(["2025-01-01", "2025-12-01"]);
+    expect(pickRange(f, { p: "ttm" }).ix.length).toBe(12);
+    const c = pickRange(f, { from: "2026-06", to: "2026-03" });
+    expect([c.preset, months[c.from], months[c.to]]).toEqual(["custom", "2026-03-01", "2026-06-01"]);
+    expect(months[pickRange(f, { from: "2020-01", to: "2026-02" }).from]).toBe("2024-12-01");
+    expect(pickRange(f, { from: "junk" }).preset).toBe("year");
   });
   it("computes monthly balance changes", () => {
     expect(delta([10, 15, 12])).toEqual([0, 5, -3]);

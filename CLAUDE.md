@@ -5,7 +5,7 @@ Internal finance dashboard for Crown Capital Resources (San Antonio, Texas). Rea
 ## Read these first
 1. `docs/decisions.md`: kickoff interview answers, the **Pending: ask David** list, and Phase 1 implementation notes. **Where it differs from HANDOFF.md, decisions.md wins.**
 2. `docs/handoff/HANDOFF.md`: full spec (architecture, QBO setup, data model, metric definitions, brand, phases). **Section 0's kickoff interview is already done. Do not re-run it.**
-3. `docs/handoff/prototype.html`: the visual and functional spec for all 9 tabs. Open it in a browser.
+3. `docs/handoff/prototype.html`: the visual and functional spec for the original 9 tabs (Tax & Owners, Cash and Lending were removed Dec 14, 2026). Open it in a browser.
 4. `README.md`: setup, scripts, layout.
 
 ## Hard rules (never break)

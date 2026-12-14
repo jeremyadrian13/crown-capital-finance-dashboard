@@ -45,12 +45,6 @@ export function scopeInputs(f: FinData) {
   };
 }
 
-/** Next quarterly estimated-tax due date after `today` (federal calendar). */
-export function nextEstimateDue(today: string): string {
-  const y = Number(today.slice(0, 4));
-  const dates = [`${y}-01-15`, `${y}-04-15`, `${y}-06-15`, `${y}-09-15`, `${y + 1}-01-15`];
-  return dates.find((d) => d > today)!;
-}
 export const longDate = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -82,7 +76,7 @@ export function alerts(f: FinData): Alert[] {
   // Cash below the minimum.
   const inp = scopeInputs(f);
   if (s.cash[asOf] < inp.minCash)
-    out.push({ level: "r", title: `Cash is below the ${m(inp.minCash)} minimum${inp.minPlaceholder ? " (placeholder)" : ""}`, detail: `${m(s.cash[asOf])} at ${monthEndLabel(months[asOf])}.`, href: "/cash" });
+    out.push({ level: "r", title: `Cash is below the ${m(inp.minCash)} minimum${inp.minPlaceholder ? " (placeholder)" : ""}`, detail: `${m(s.cash[asOf])} at ${monthEndLabel(months[asOf])}.` });
   // Mapping problems.
   for (const e of f.entities) {
     if (!e.mappedNiOk) out.push({ level: "r", title: `${e.companyName ?? e.entity}: mapped net income doesn't equal QuickBooks`, detail: "Check the account mapping before relying on these figures.", href: `/settings/accounts?entity=${e.entity}` });
@@ -100,11 +94,8 @@ export function alerts(f: FinData): Alert[] {
   // Line of credit usage.
   if (s.loc[asOf] > 0) {
     const used = s.loc[asOf] / inp.locLimit;
-    out.push({ level: used > 0.85 ? "r" : "a", title: `Line of credit ${pc(used, 0)} drawn`, detail: `${m(inp.locLimit - s.loc[asOf])} of ${m(inp.locLimit)} available${inp.locPlaceholder ? " (placeholder limit)" : ""}.`, href: "/cash" });
+    out.push({ level: used > 0.85 ? "r" : "a", title: `Line of credit ${pc(used, 0)} drawn`, detail: `${m(inp.locLimit - s.loc[asOf])} of ${m(inp.locLimit)} available${inp.locPlaceholder ? " (placeholder limit)" : ""}.` });
   }
-  // Upcoming estimate.
-  const due = nextEstimateDue(f.today);
-  out.push({ level: "g", title: `Next estimated tax payment due ${longDate(due)}`, detail: "Reserve and quarterly estimates are on the Tax & Owners tab.", href: "/tax" });
   for (const k of f.missing) out.push({ level: "a", title: `${getEntity(k).short} has no successful sync yet`, detail: "It's left out of these figures.", href: "/settings/quickbooks" });
   const rank = { r: 0, a: 1, g: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
@@ -179,3 +170,66 @@ export function priorYearEnd(f: FinData): number {
 
 /** Monthly change of a balance series (first month 0). */
 export const delta = (v: number[]) => v.map((x, i) => (i ? x - v[i - 1] : 0));
+
+/** A month range on the P&L and Balance Sheet tabs: indexes into FinData.months, inclusive. */
+export type MonthRange = { preset: "year" | "last-year" | "ttm" | "custom"; from: number; to: number; ix: number[]; label: string };
+export const RANGE_PRESETS = [["year", "This year"], ["last-year", "Last year"], ["ttm", "Last 12 months"]] as const;
+
+/** The month is the current one, still in progress (the window ends with it). */
+export const isPartial = (f: Pick<FinData, "months" | "asOf">, i: number) => i > f.asOf;
+/** "Dec 26", or "Dec 26 to date" for the month in progress. */
+export const colLabel = (f: Pick<FinData, "months" | "asOf">, i: number) => monthLabel(f.months[i]) + (isPartial(f, i) ? " to date" : "");
+
+/**
+ * Reads ?p=year|last-year|ttm or ?from=YYYY-MM&to=YYYY-MM. Defaults to this calendar
+ * year through the current month (in progress), clamped to the synced window.
+ */
+export function pickRange(f: Pick<FinData, "months" | "asOf">, q: { p?: string; from?: string; to?: string }): MonthRange {
+  const last = f.months.length - 1;
+  const at = (ym?: string) => (ym && /^\d{4}-\d{2}$/.test(ym) ? f.months.indexOf(`${ym}-01`) : -1);
+  const y = f.months[last].slice(0, 4);
+  const firstOf = (yr: string) => { const i = f.months.findIndex((m) => m.startsWith(yr)); return i < 0 ? 0 : i; };
+  let preset: MonthRange["preset"] = "year", from = firstOf(y), to = last;
+  const a = at(q.from), b = at(q.to);
+  if (a >= 0 || b >= 0) {
+    preset = "custom";
+    from = a >= 0 ? a : 0; to = b >= 0 ? b : last;
+    if (from > to) [from, to] = [to, from];
+  } else if (q.p === "last-year") {
+    const py = String(Number(y) - 1);
+    preset = "last-year"; from = firstOf(py); to = Math.max(from, f.months.findLastIndex((m) => m.startsWith(py)));
+  } else if (q.p === "ttm") {
+    preset = "ttm"; from = Math.max(0, last - 11); to = last;
+  }
+  const ix = Array.from({ length: to - from + 1 }, (_, k) => from + k);
+  const label = from === to ? colLabel(f, from) : `${monthLabel(f.months[from])} – ${colLabel(f, to)}`;
+  return { preset, from, to, ix, label };
+}
+
+/**
+ * Operating expense lines with the catch-all "Other" replaced by the QuickBooks
+ * accounts behind it ("Other: <account>"). Anything the accounts don't explain
+ * (a sign flip in the map) stays as "Other (unassigned)".
+ */
+export function opexDetail(f: Pick<FinData, "ledger" | "entities" | "series" | "months">): { line: string; v: number[] }[] {
+  const k = key("opex", "Other");
+  const lines = groupLines(f.ledger, "opex");
+  const other = lines.find((l) => l.line === "Other");
+  if (!other) return lines;
+  const combined = f.entities.length > 1;
+  const byName = new Map<string, number[]>();
+  for (const e of f.entities) {
+    const ids = new Set((combined ? e.ledgerNoIc : e.ledger).members[k] ?? []);
+    for (const a of f.series) {
+      if (a.entity !== e.entity || a.st !== "PL" || !ids.has(a.accountId)) continue;
+      const name = `Other: ${a.path.replaceAll(":", " › ")}`;
+      const v = byName.get(name) ?? f.months.map(() => 0);
+      a.v.forEach((x, i) => (v[i] += x));
+      byName.set(name, v);
+    }
+  }
+  const parts = [...byName].map(([line, v]) => ({ line, v }));
+  const rest = other.v.map((x, i) => x - parts.reduce((a, p) => a + p.v[i], 0));
+  if (rest.some((x) => Math.abs(x) >= 0.5)) parts.push({ line: "Other (unassigned)", v: rest });
+  return [...lines.filter((l) => l.line !== "Other"), ...parts];
+}

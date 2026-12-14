@@ -11,6 +11,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Tabs removed Dec 14, 2026.
+  async redirects() {
+    return ["/tax", "/cash", "/lending"].map((source) => ({ source, destination: "/", permanent: false }));
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

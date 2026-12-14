@@ -183,3 +183,11 @@ Five tabs added after Overview/Lending/Cash, all computed from synced QuickBooks
 - Dec 14: a note can stand alone with no price yet (e.g. a rented property), shown in place of the price.
 - Dec 14: on the active-properties card, Book value is the purchase amount only (REO basis less REO Capital Improvements); improvements count in Money put in. The KPIs and the Properties table still show the full QuickBooks cost basis.
 - Dec 14: last column "P/L on dollars allocated" = anticipated sale price − (book value + money put in), before selling costs. Uncollected fees at foreclosure are not counted as dollars allocated. Negative values show in red.
+
+## Finance tab cleanup (Dec 14, 2026)
+- **Removed tabs:** Tax & Owners, Cash and Lending. `/tax`, `/cash` and `/lending` redirect to Overview (`next.config.ts`). The cash-minimum and LOC alerts stay on Overview without a link; the estimated-tax alert is gone with its tab.
+- **P&L and Balance Sheet date range:** both default to this calendar year through the current month, which is in progress and labeled "to date" (balances and activity as of the last sync). Presets: This year, Last year, Last 12 months; or any From / To month in the synced window (`?from=YYYY-MM&to=YYYY-MM`). `pickRange` in `lib/fin/view.ts`.
+  - P&L columns: each month, Total, Prior year (same months a year earlier) and Change. For a month in progress the prior-year column is the full month.
+  - Balance Sheet columns: the month-end before the range (opening), each month-end in the range, and Change (last − opening). KPIs are at the range's last month.
+- **Balance Sheet:** removed the Funding structure card and the Investor-funded share KPI (and its caption sentence).
+- **Expenses:** the catch-all "Other" category is replaced by the QuickBooks accounts mapped to it ("Other: <account>"), in every card. Any amount the accounts don't explain shows as "Other (unassigned)".

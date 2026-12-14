@@ -5,7 +5,7 @@ import { C, money as m, pct as pc } from "@/lib/charts";
 import { getEntity } from "@/lib/entities";
 import { currentScope, loadFin } from "@/lib/fin/load";
 import { monthName, periodIdx, priorYear, total } from "@/lib/fin/model";
-import { axis, groupLines, nonZero } from "@/lib/fin/view";
+import { axis, nonZero, opexDetail } from "@/lib/fin/view";
 
 export const dynamic = "force-dynamic";
 const CRUMB = "Finance · Expenses";
@@ -18,7 +18,8 @@ export default async function Expenses() {
   const { all, labels, last12 } = axis(f);
   const ytd = periodIdx(months, asOf, "YTD"), pytd = priorYear(ytd);
   const year = months[asOf].slice(0, 4), pyear = String(Number(year) - 1);
-  const cats = nonZero(groupLines(f.ledger, "opex"), [...all]);
+  // "Other" is split into the QuickBooks accounts behind it.
+  const cats = nonZero(opexDetail(f), [...all]);
   const srt = [...cats].sort((a, b) => total(ytd, b.v) - total(ytd, a.v));
   const mx = Math.max(1, ...srt.map((c) => Math.max(total(ytd, c.v), pytd.length ? total(pytd, c.v) : 0))) * 1.08;
   const an = asOf >= 3
@@ -38,7 +39,7 @@ export default async function Expenses() {
     <>
       <PageHeader crumb={CRUMB}
         title={`Operating expense is ${m(opexY)} this year` + (revY > 0 ? `, ${pc(opexY / revY)} of revenue` : "")}
-        caption="Every category against the same months last year, with a check of this month against the trailing three-month average to catch surprises before they compound." />
+        caption="Every category against the same months last year, with a check of this month against the trailing three-month average to catch surprises before they compound. The catch-all Other is broken out by QuickBooks account." />
       <div className="grid g2">
         <Card title="Operating expense by category" meta={pytd.length ? `${year} YTD · marker = ${pyear} YTD` : `${year} YTD`} source={<><code>ProfitAndLoss</code> expense accounts, mapped</>}>
           {srt.length ? (
@@ -63,7 +64,7 @@ export default async function Expenses() {
               <tbody>
                 {an.map((r) => (
                   <tr key={r.line}>
-                    <td>{r.line}</td><td>{n0(r.v)}</td><td>{n0(r.a)}</td>
+                    <td style={{ whiteSpace: "normal" }}>{r.line}</td><td>{n0(r.v)}</td><td>{n0(r.a)}</td>
                     <td>{r.ch === null ? "—" : <span className={`chip ${r.ch > 0.25 && r.v - r.a > 1000 ? "bd" : r.ch > 0.1 ? "wn" : "ok"}`}>{r.ch >= 0 ? "+" : "−"}{pc(Math.abs(r.ch), 0)}</span>}</td>
                   </tr>
                 ))}

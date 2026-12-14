@@ -228,3 +228,11 @@ h2.sect { font: 500 22px var(--serif); color: var(--ink); margin: 34px 0 14px; p
 .card .sub { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
 /* 15 tabs: tighten spacing so they fit at 1440px. */
 @media (max-width: 1700px) { nav.tabs a { padding-left: 9px; padding-right: 9px; letter-spacing: .07em; } }
+
+/* ---------- Date range picker (P&L, Balance Sheet) ---------- */
+.range { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+.range-f { display: flex; align-items: center; gap: 8px; }
+.range-f label { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--slate); display: inline-flex; align-items: center; gap: 6px; }
+.range-f .btn { min-height: 32px; }
+.hd-r { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+th.mtd, td.mtd { background: rgba(200, 157, 105, .09); }
