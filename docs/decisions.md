@@ -182,3 +182,4 @@ Five tabs added after Overview/Lending/Cash, all computed from synced QuickBooks
 - Dec 14: a sale price may carry a short `note` (e.g. "Owner financed"), shown before the amount.
 - Dec 14: a note can stand alone with no price yet (e.g. a rented property), shown in place of the price.
 - Dec 14: on the active-properties card, Book value is the purchase amount only (REO basis less REO Capital Improvements); improvements count in Money put in. The KPIs and the Properties table still show the full QuickBooks cost basis.
+- Dec 14: last column "P/L on dollars allocated" = anticipated sale price − (book value + money put in), before selling costs. Uncollected fees at foreclosure are not counted as dollars allocated. Negative values show in red.

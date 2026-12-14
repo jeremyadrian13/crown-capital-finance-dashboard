@@ -107,6 +107,7 @@ describe("CFO tabs render with data", () => {
     expect(await html("reo")).toContain("Uncollected at foreclosure");
     expect(await html("reo")).toContain("12,346");
     expect(await html("reo")).toContain("Owner financed");
+    expect(await html("reo")).toContain("P/L on dollars allocated");
     const co = renderToString(await ((await pages.reo()).default as (p: { searchParams: Promise<Record<string, string>> }) => Promise<React.ReactElement>)({ searchParams: Promise.resolve({ co: "resources" }) }));
     expect(co).toContain("Crown Capital properties");
     expect(co).toContain("Money put in");
