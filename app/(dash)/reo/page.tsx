@@ -55,7 +55,7 @@ export default async function Reo({ searchParams }: { searchParams: Promise<{ co
   // entered per property for now (manual_input); a Lendr field will replace them.
   const co: "resources" | "fund" = sp.co === "resources" ? "resources" : "fund";
   const coName = co === "resources" ? "Crown Capital" : "Income Fund";
-  const salePrices = new Map<string, { price: number; note?: string }>();
+  const salePrices = new Map<string, { price: number | null; note?: string }>();
   for (const x of await loadSalePrices(co)) { const k = addressKey(x.address); if (k) salePrices.set(k.join(" "), x); }
   const saleEntry = (p: Property) => { const k = addressKey(p.name); return k ? salePrices.get(k.join(" ")) ?? null : null; };
   const salePrice = (p: Property) => saleEntry(p)?.price ?? null;
@@ -114,7 +114,7 @@ export default async function Reo({ searchParams }: { searchParams: Promise<{ co
                     <td>{n0(basisNow(p))}</td>
                     {co === "resources" ? <td title={`Capital improvements ${n0(improvements(p))} + holding costs ${n0(holdAll(p))}`}>{putIn(p) ? n0(putIn(p)) : dash}</td> : null}
                     <td title={uncollected(p)?.payoff ? `Lendr payoff date ${uncollected(p)!.payoff}` : undefined}>{uncollected(p) ? n0(uncollected(p)!.amount) : dash}</td>
-                    <td>{salePrice(p) === null ? dash : <>{saleEntry(p)?.note ? <span className="muted">{saleEntry(p)!.note} · </span> : null}{n0(salePrice(p)!)}</>}</td>
+                    <td>{saleEntry(p)?.note ? <span className="muted">{saleEntry(p)!.note}{salePrice(p) === null ? "" : " · "}</span> : null}{salePrice(p) === null ? (saleEntry(p)?.note ? null : dash) : n0(salePrice(p)!)}</td>
                     <td>{salePrice(p) === null ? dash : n0(salePrice(p)! - basisNow(p))}</td>
                   </tr>
                 ))}

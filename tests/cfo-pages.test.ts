@@ -56,7 +56,7 @@ const fin = {
   missing: [], lastSync: null, stale: false, series,
 };
 
-vi.mock("@/lib/inputs", async (orig) => ({ ...(await orig<typeof import("@/lib/inputs")>()), loadSalePrices: async () => [{ address: "44 Placeholder Lane", price: 400_000, note: "Owner financed" }], loadUncollected: async () => [{ address: "44 Placeholder Ln", amount: 12_345.67, payoff: "2026-06-01" }] }));
+vi.mock("@/lib/inputs", async (orig) => ({ ...(await orig<typeof import("@/lib/inputs")>()), loadSalePrices: async () => [{ address: "44 Placeholder Lane", price: 400_000, note: "Owner financed" }, { address: "12 N Sample Ave", price: null, note: "Rented until the lease ends" }], loadUncollected: async () => [{ address: "44 Placeholder Ln", amount: 12_345.67, payoff: "2026-06-01" }] }));
 vi.mock("@/lib/fin/load", () => ({ currentScope: async () => "all", loadFin: async () => fin }));
 vi.mock("@/lib/fin/owner-load", async () => {
   const { ownerComp, partnerDistributions, fundCapital } = await import("@/lib/fin/owner");
@@ -110,6 +110,7 @@ describe("CFO tabs render with data", () => {
     const co = renderToString(await ((await pages.reo()).default as (p: { searchParams: Promise<Record<string, string>> }) => Promise<React.ReactElement>)({ searchParams: Promise.resolve({ co: "resources" }) }));
     expect(co).toContain("Crown Capital properties");
     expect(co).toContain("Money put in");
+    expect(co).toContain("Rented until the lease ends");
     expect(co).toContain("12 N Sample Ave");
     expect(co).not.toContain("<h2>Income Fund properties</h2>");
     expect(await html("reo")).toContain("12 N Sample Ave");
