@@ -120,14 +120,15 @@ export async function loadSplit(entity: EntityKey): Promise<{ account: string; a
  *  anticipated sale prices, and fees/payments uncollected at foreclosure (Lendr payoff date). */
 export const SALE_PRICES_KEY = "reo_sale_prices";
 export const UNCOLLECTED_KEY = "reo_uncollected";
-export type SalePrice = { address: string; price: number };
+export type SalePrice = { address: string; price: number; note?: string };
 export type Uncollected = { address: string; amount: number; payoff: string | null };
 async function loadList(entity: EntityKey, key: string): Promise<Record<string, unknown>[]> {
   const [row] = await getDb().select().from(manualInput).where(and(eq(manualInput.entityKey, entity), eq(manualInput.key, key)));
   return Array.isArray(row?.value) ? (row.value as unknown[]).filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && typeof (x as { address?: unknown }).address === "string") : [];
 }
 export async function loadSalePrices(entity: EntityKey): Promise<SalePrice[]> {
-  return (await loadList(entity, SALE_PRICES_KEY)).filter((x) => typeof x.price === "number") as SalePrice[];
+  return (await loadList(entity, SALE_PRICES_KEY)).filter((x) => typeof x.price === "number")
+    .map((x) => ({ address: x.address as string, price: x.price as number, ...(typeof x.note === "string" && x.note ? { note: x.note } : {}) }));
 }
 export async function loadUncollected(entity: EntityKey): Promise<Uncollected[]> {
   return (await loadList(entity, UNCOLLECTED_KEY)).filter((x) => typeof x.amount === "number").map((x) => ({ address: x.address as string, amount: x.amount as number, payoff: typeof x.payoff === "string" ? x.payoff : null }));
