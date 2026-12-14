@@ -39,6 +39,7 @@ const series: Acct[] = [
   a({ accountId: "P", st: "PL", path: "Preferred Return Distributions:Pref Return - Paid", type: "Expense", subtype: "InterestPaid", v: ramp(40_000, 45_000) }),
   a({ accountId: "R1", entity: "resources", path: "Real Estate Owned:12 N Sample Ave", name: "12 N Sample Ave", type: "Fixed Asset", subtype: "Buildings", group: "assets", line: "Other assets", v: months.map((_, i) => (i >= 3 ? 250_000 : 0)) }),
   a({ accountId: "F1", entity: "fund", path: "Real Estate Owned:44 Placeholder Ln", name: "44 Placeholder Ln", type: "Fixed Asset", subtype: "Buildings", group: "assets", line: "Other assets", v: months.map((_, i) => (i >= 5 ? 310_000 : 0)) }),
+  a({ accountId: "R1I", entity: "resources", path: "Real Estate Owned:12 N Sample Ave:REO Capital Improvements", name: "REO Capital Improvements", type: "Fixed Asset", subtype: "Buildings", group: "assets", line: "Other assets", v: months.map((_, i) => (i >= 4 ? 20_000 : 0)) }),
   a({ accountId: "R2", entity: "resources", path: "Real Estate Owned:9 Example Rd", name: "9 Example Rd", type: "Fixed Asset", subtype: "Buildings", group: "assets", line: "Other assets", v: months.map((_, i) => (i < 8 ? 180_000 : 0)) }),
   a({ accountId: "R3", path: "34 Test Blvd", name: "34 Test Blvd", type: "Fixed Asset", subtype: "Buildings", group: "assets", line: "Other assets", v: Array(N).fill(300_000) }),
   a({ accountId: "IC1", st: "PL", path: "Example Sister Co Management Fee", type: "Income", ic: true, v: ramp(2_345, 2_678) }),
@@ -103,6 +104,11 @@ describe("CFO tabs render with data", () => {
     expect(await html("reo")).toContain("Anticipated sale price");
     expect(await html("reo")).toContain("400,000");
     expect(await html("reo")).toContain("90,000");
+    const co = renderToString(await ((await pages.reo()).default as (p: { searchParams: Promise<Record<string, string>> }) => Promise<React.ReactElement>)({ searchParams: Promise.resolve({ co: "resources" }) }));
+    expect(co).toContain("Crown Capital properties");
+    expect(co).toContain("Money put in");
+    expect(co).toContain("12 N Sample Ave");
+    expect(co).not.toContain("<h2>Income Fund properties</h2>");
     expect(await html("reo")).toContain("12 N Sample Ave");
     expect(await html("reo")).toContain("Came from");
     expect(await html("decisions")).toContain("available to lend today");

@@ -1,6 +1,6 @@
 import { Fig } from "@/components/Fig";
 import { NoData } from "@/components/NoData";
-import { Card, Kpi, Legend, n0, PageHeader } from "@/components/ui";
+import { Card, Kpi, Legend, n0, PageHeader, Seg } from "@/components/ui";
 import { C, money as m } from "@/lib/charts";
 import { ENTITIES, getEntity } from "@/lib/entities";
 import { addressKey, histogram, reoProperties, type Property } from "@/lib/fin/cfo";
@@ -16,7 +16,10 @@ const HELD_EDGES = [4, 7, 13];
 const HELD_LABELS = ["0–3 months", "4–6 months", "7–12 months", "Over 12 months"];
 const sumFrom = (v: number[], from: number, to: number) => v.slice(from, to + 1).reduce((a, b) => a + b, 0);
 
-export default async function Reo() {
+const IMPROVEMENTS = /capital improvement/i;
+
+export default async function Reo({ searchParams }: { searchParams: Promise<{ co?: string }> }) {
+  const sp = await searchParams;
   // REO is tracked across every company (Resources and the Fund both hold property,
   // and a property's loan history may sit in a third), whatever the top-bar entity.
   const f = await loadFin("all");
@@ -48,12 +51,20 @@ export default async function Reo() {
   const since = (p: Property) => (p.sincePlus ? `before ${monthLabel(months[0])}` : monthLabel(months[p.acquired]));
   const fromLoan = (p: Property) => p.fromLoan ? `${p.fromLoan.lenders.map((e) => getEntity(e).short.replace(/ (LLC|LP)$/, "")).join(" → ")} loan, ${p.fromLoan.sincePlus ? `before ${monthLabel(months[0])}` : monthLabel(months[p.fromLoan.first])} – ${monthLabel(months[p.fromLoan.last])}` : null;
   const perCo = ents.map((e) => `${held.filter((p) => p.entity === e.key).length} at ${e.short}`).join(", ");
-  // Anticipated sale prices: entered per property for now; a Lendr field will replace this.
+  // The active-properties card, for one company at a time (?co=). Anticipated sale prices are
+  // entered per property for now (manual_input); a Lendr field will replace them.
+  const co: "resources" | "fund" = sp.co === "resources" ? "resources" : "fund";
+  const coName = co === "resources" ? "Crown Capital" : "Income Fund";
   const salePrices = new Map<string, number>();
-  for (const sp of await loadSalePrices("fund")) { const k = addressKey(sp.address); if (k) salePrices.set(k.join(" "), sp.price); }
+  for (const x of await loadSalePrices(co)) { const k = addressKey(x.address); if (k) salePrices.set(k.join(" "), x.price); }
   const salePrice = (p: Property) => { const k = addressKey(p.name); return k ? salePrices.get(k.join(" ")) ?? null : null; };
-  const fundHeld = held.filter((p) => p.entity === "fund").sort((a, b) => a.name.localeCompare(b.name));
-  const fundPriced = fundHeld.filter((p) => salePrice(p) !== null);
+  const coHeld = held.filter((p) => p.entity === co).sort((a, b) => a.name.localeCompare(b.name));
+  const coPriced = coHeld.filter((p) => salePrice(p) !== null);
+  const improvements = (p: Property) => p.accounts.filter((a) => IMPROVEMENTS.test(a.path)).reduce((s, a) => s + a.v[end(p)], 0);
+  const holdAll = (p: Property) => sumFrom(p.costs, 0, end(p)); // incl. costs paid before it came on the books
+  const putIn = (p: Property) => improvements(p) + holdAll(p);
+  const sumOf = (xs: Property[], v: (p: Property) => number) => xs.reduce((a, p) => a + v(p), 0);
+  const dash = <span className="muted">—</span>;
   const top = [...held].sort((a, b) => ttmCost(b) - ttmCost(a)).filter((p) => ttmCost(p) > 0).slice(0, 8);
 
   return (
@@ -83,26 +94,31 @@ export default async function Reo() {
         </Card>
       </div>
 
-      {fundHeld.length ? (
-        <Card title="Income Fund properties" meta={`${fundHeld.length} held now`} source={<><code>BalanceSheet</code> Income Fund REO accounts · anticipated sale price entered per property (Lendr later)</>}>
-          <table className="stack">
-            <thead><tr><th>Property address</th><th style={{ textAlign: "left" }}>On books since</th><th>Book value</th><th>Anticipated sale price</th><th>Over book value</th></tr></thead>
-            <tbody>
-              {fundHeld.map((p) => (
-                <tr key={`fund-${p.name}`}>
-                  <td>{p.name}</td>
-                  <td style={{ textAlign: "left" }}>{since(p)}</td>
-                  <td>{n0(basisNow(p))}</td>
-                  <td>{salePrice(p) === null ? <span className="muted">—</span> : n0(salePrice(p)!)}</td>
-                  <td>{salePrice(p) === null ? <span className="muted">—</span> : n0(salePrice(p)! - basisNow(p))}</td>
-                </tr>
-              ))}
-              <tr className="t"><td>Total</td><td /><td>{n0(fundHeld.reduce((a, p) => a + basisNow(p), 0))}</td><td>{fundPriced.length ? n0(fundPriced.reduce((a, p) => a + salePrice(p)!, 0)) : <span className="muted">—</span>}</td><td>{fundPriced.length ? n0(fundPriced.reduce((a, p) => a + salePrice(p)! - basisNow(p), 0)) : <span className="muted">—</span>}</td></tr>
-            </tbody>
-          </table>
-          <p className="note" style={{ marginTop: 10 }}>Active properties only: those the Income Fund&apos;s books still carry at {monthLabel(months[asOf])}. Book value is the cost basis on the balance sheet. The anticipated sale price is entered per property for now and will move to a Lendr field{fundPriced.length < fundHeld.length ? "; “—” means no price yet" : ""}. Over book value is the sale price less book value, before selling costs; totals cover priced properties only.</p>
-        </Card>
-      ) : null}
+      <div id="reo-active" />
+      <Card title={`${coName} properties`} meta={<Seg label="Company" items={([["resources", "Crown Capital"], ["fund", "Income Fund"]] as const).map(([k, t]) => ({ href: `/reo?co=${k}#reo-active`, text: t, on: k === co }))} />}
+        source={<><code>BalanceSheet</code> {coName} REO accounts{co === "resources" ? <> + <code>ProfitAndLoss</code> REO Holding Costs by address</> : null} · anticipated sale price entered per property (Lendr later)</>}>
+        {coHeld.length ? (
+          <>
+            <table className="stack">
+              <thead><tr><th>Property address</th><th style={{ textAlign: "left" }}>On books since</th><th>Book value</th>{co === "resources" ? <th>Money put in</th> : null}<th>Anticipated sale price</th><th>Over book value</th></tr></thead>
+              <tbody>
+                {coHeld.map((p) => (
+                  <tr key={`${co}-${p.name}`}>
+                    <td>{p.name}</td>
+                    <td style={{ textAlign: "left" }}>{since(p)}</td>
+                    <td>{n0(basisNow(p))}</td>
+                    {co === "resources" ? <td title={`Capital improvements ${n0(improvements(p))} + holding costs ${n0(holdAll(p))}`}>{putIn(p) ? n0(putIn(p)) : dash}</td> : null}
+                    <td>{salePrice(p) === null ? dash : n0(salePrice(p)!)}</td>
+                    <td>{salePrice(p) === null ? dash : n0(salePrice(p)! - basisNow(p))}</td>
+                  </tr>
+                ))}
+                <tr className="t"><td>Total</td><td /><td>{n0(sumOf(coHeld, basisNow))}</td>{co === "resources" ? <td>{n0(sumOf(coHeld, putIn))}</td> : null}<td>{coPriced.length ? n0(sumOf(coPriced, (p) => salePrice(p)!)) : dash}</td><td>{coPriced.length ? n0(sumOf(coPriced, (p) => salePrice(p)! - basisNow(p))) : dash}</td></tr>
+              </tbody>
+            </table>
+            <p className="note" style={{ marginTop: 10 }}>Active properties only: those {coName}&apos;s books still carry at {monthLabel(months[asOf])}. Book value is the cost basis on the balance sheet{co === "resources" ? ", capital improvements included" : ""}.{co === "resources" ? ` Money put in is REO Capital Improvements (balance-sheet sub-accounts) plus every REO Holding Cost matched by address since ${monthLabel(months[0])}, including any paid before the property came on the books; hover a figure for the split.` : ""} The anticipated sale price is entered per property for now and will move to a Lendr field{coPriced.length < coHeld.length ? "; “—” means no price yet" : ""}. Over book value is the sale price less book value, before selling costs; totals cover priced properties only.</p>
+          </>
+        ) : <p className="muted empty">{coName}&apos;s books carry no REO right now.</p>}
+      </Card>
 
       <div className="grid g2">
         <Card title="Properties" meta={`${held.length} held${moved.length ? ` · ${moved.length} moved` : ""}${sold.length ? ` · ${sold.length} sold` : ""}`} source={<><code>BalanceSheet</code> REO accounts + <code>ProfitAndLoss</code> costs matched by address</>}>
