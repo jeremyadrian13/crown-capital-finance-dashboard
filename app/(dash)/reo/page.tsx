@@ -5,6 +5,7 @@ import { C, money as m } from "@/lib/charts";
 import { ENTITIES, getEntity } from "@/lib/entities";
 import { addressKey, histogram, reoProperties, type Property } from "@/lib/fin/cfo";
 import { loadFin } from "@/lib/fin/load";
+import { loadSalePrices } from "@/lib/inputs";
 import { monthLabel, total } from "@/lib/fin/model";
 import { axis } from "@/lib/fin/view";
 
@@ -47,8 +48,9 @@ export default async function Reo() {
   const since = (p: Property) => (p.sincePlus ? `before ${monthLabel(months[0])}` : monthLabel(months[p.acquired]));
   const fromLoan = (p: Property) => p.fromLoan ? `${p.fromLoan.lenders.map((e) => getEntity(e).short.replace(/ (LLC|LP)$/, "")).join(" → ")} loan, ${p.fromLoan.sincePlus ? `before ${monthLabel(months[0])}` : monthLabel(months[p.fromLoan.first])} – ${monthLabel(months[p.fromLoan.last])}` : null;
   const perCo = ents.map((e) => `${held.filter((p) => p.entity === e.key).length} at ${e.short}`).join(", ");
-  // Anticipated sale prices will come from a Lendr field (not connected yet): keyed by address.
+  // Anticipated sale prices: entered per property for now; a Lendr field will replace this.
   const salePrices = new Map<string, number>();
+  for (const sp of await loadSalePrices("fund")) { const k = addressKey(sp.address); if (k) salePrices.set(k.join(" "), sp.price); }
   const salePrice = (p: Property) => { const k = addressKey(p.name); return k ? salePrices.get(k.join(" ")) ?? null : null; };
   const fundHeld = held.filter((p) => p.entity === "fund").sort((a, b) => a.name.localeCompare(b.name));
   const fundPriced = fundHeld.filter((p) => salePrice(p) !== null);
@@ -82,9 +84,9 @@ export default async function Reo() {
       </div>
 
       {fundHeld.length ? (
-        <Card title="Income Fund properties" meta={`${fundHeld.length} held now`} source={<><code>BalanceSheet</code> Income Fund REO accounts · anticipated sale price from Lendr</>}>
+        <Card title="Income Fund properties" meta={`${fundHeld.length} held now`} source={<><code>BalanceSheet</code> Income Fund REO accounts · anticipated sale price entered per property (Lendr later)</>}>
           <table className="stack">
-            <thead><tr><th>Property address</th><th style={{ textAlign: "left" }}>On books since</th><th>Book value</th><th>Anticipated sale price</th></tr></thead>
+            <thead><tr><th>Property address</th><th style={{ textAlign: "left" }}>On books since</th><th>Book value</th><th>Anticipated sale price</th><th>Over book value</th></tr></thead>
             <tbody>
               {fundHeld.map((p) => (
                 <tr key={`fund-${p.name}`}>
@@ -92,12 +94,13 @@ export default async function Reo() {
                   <td style={{ textAlign: "left" }}>{since(p)}</td>
                   <td>{n0(basisNow(p))}</td>
                   <td>{salePrice(p) === null ? <span className="muted">—</span> : n0(salePrice(p)!)}</td>
+                  <td>{salePrice(p) === null ? <span className="muted">—</span> : n0(salePrice(p)! - basisNow(p))}</td>
                 </tr>
               ))}
-              <tr className="t"><td>Total</td><td /><td>{n0(fundHeld.reduce((a, p) => a + basisNow(p), 0))}</td><td>{fundPriced.length ? n0(fundPriced.reduce((a, p) => a + salePrice(p)!, 0)) : <span className="muted">—</span>}</td></tr>
+              <tr className="t"><td>Total</td><td /><td>{n0(fundHeld.reduce((a, p) => a + basisNow(p), 0))}</td><td>{fundPriced.length ? n0(fundPriced.reduce((a, p) => a + salePrice(p)!, 0)) : <span className="muted">—</span>}</td><td>{fundPriced.length ? n0(fundPriced.reduce((a, p) => a + salePrice(p)! - basisNow(p), 0)) : <span className="muted">—</span>}</td></tr>
             </tbody>
           </table>
-          <p className="note" style={{ marginTop: 10 }}>Active properties only: those the Income Fund&apos;s books still carry at {monthLabel(months[asOf])}. Book value is the cost basis on the balance sheet. The anticipated sale price will come from a Lendr field{fundPriced.length < fundHeld.length ? "; it shows “—” until that field is filled in for the property" : ""}.</p>
+          <p className="note" style={{ marginTop: 10 }}>Active properties only: those the Income Fund&apos;s books still carry at {monthLabel(months[asOf])}. Book value is the cost basis on the balance sheet. The anticipated sale price is entered per property for now and will move to a Lendr field{fundPriced.length < fundHeld.length ? "; “—” means no price yet" : ""}. Over book value is the sale price less book value, before selling costs; totals cover priced properties only.</p>
         </Card>
       ) : null}
 

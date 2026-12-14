@@ -115,3 +115,13 @@ export async function loadSplit(entity: EntityKey): Promise<{ account: string; a
     ? (row.value as unknown[]).filter((x): x is { account: string; amount: number } => !!x && typeof (x as { account?: unknown }).account === "string" && typeof (x as { amount?: unknown }).amount === "number")
     : [];
 }
+
+/** Anticipated REO sale prices (REO tab), stored per entity until the Lendr field is connected. */
+export const SALE_PRICES_KEY = "reo_sale_prices";
+export type SalePrice = { address: string; price: number };
+export async function loadSalePrices(entity: EntityKey): Promise<SalePrice[]> {
+  const [row] = await getDb().select().from(manualInput).where(and(eq(manualInput.entityKey, entity), eq(manualInput.key, SALE_PRICES_KEY)));
+  return Array.isArray(row?.value)
+    ? (row.value as unknown[]).filter((x): x is SalePrice => !!x && typeof (x as { address?: unknown }).address === "string" && typeof (x as { price?: unknown }).price === "number")
+    : [];
+}

@@ -55,6 +55,7 @@ const fin = {
   missing: [], lastSync: null, stale: false, series,
 };
 
+vi.mock("@/lib/inputs", async (orig) => ({ ...(await orig<typeof import("@/lib/inputs")>()), loadSalePrices: async () => [{ address: "44 Placeholder Lane", price: 400_000 }] }));
 vi.mock("@/lib/fin/load", () => ({ currentScope: async () => "all", loadFin: async () => fin }));
 vi.mock("@/lib/fin/owner-load", async () => {
   const { ownerComp, partnerDistributions, fundCapital } = await import("@/lib/fin/owner");
@@ -100,6 +101,8 @@ describe("CFO tabs render with data", () => {
     expect(await html("reo")).toMatch(/3 REO properties held/);
     expect(await html("reo")).toContain("Income Fund properties");
     expect(await html("reo")).toContain("Anticipated sale price");
+    expect(await html("reo")).toContain("400,000");
+    expect(await html("reo")).toContain("90,000");
     expect(await html("reo")).toContain("12 N Sample Ave");
     expect(await html("reo")).toContain("Came from");
     expect(await html("decisions")).toContain("available to lend today");

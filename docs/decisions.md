@@ -176,3 +176,4 @@ Five tabs added after Overview/Lending/Cash, all computed from synced QuickBooks
 ## REO: Income Fund properties table (Dec 14, 2026)
 - The REO tab has an "Income Fund properties" card that lists only properties the Income Fund's books still carry, with address, on-books-since date, book value (cost basis) and anticipated sale price.
 - The anticipated sale price will come from a new Lendr field. Lendr isn't connected to the app yet: that needs the field to exist in Lendr and a read-only Lendr API key in Vercel env, entered by Jeremy. Until then, the column shows "—". Prices will be matched to properties by address (`addressKey`).
+- Dec 14: until Lendr is connected, anticipated sale prices are stored in `manual_input` (entity `fund`, key `reo_sale_prices`, a list of `{address, price}`) and matched by address. The card also shows sale price less book value. Real prices live only in the database, never in git.
