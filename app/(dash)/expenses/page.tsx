@@ -18,8 +18,8 @@ export default async function Expenses() {
   const { all, labels, last12 } = axis(f);
   const ytd = periodIdx(months, asOf, "YTD"), pytd = priorYear(ytd);
   const year = months[asOf].slice(0, 4), pyear = String(Number(year) - 1);
-  // "Other" is split into the QuickBooks accounts behind it.
-  const cats = nonZero(opexDetail(f), [...all]);
+  // Every account in "Other" gets its own line here (the P&L only breaks out OPEX_BREAKOUT).
+  const cats = nonZero(opexDetail(f, true), [...all]);
   const srt = [...cats].sort((a, b) => total(ytd, b.v) - total(ytd, a.v));
   const mx = Math.max(1, ...srt.map((c) => Math.max(total(ytd, c.v), pytd.length ? total(pytd, c.v) : 0))) * 1.08;
   const an = asOf >= 3

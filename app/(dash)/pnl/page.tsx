@@ -27,7 +27,7 @@ export default async function Pnl({ searchParams }: { searchParams: Promise<{ u?
   const units = (u?: string) => { const p = new URLSearchParams(Object.entries({ p: q.p, from: q.from, to: q.to, u }).filter((e): e is [string, string] => !!e[1])).toString(); return p ? `/pnl?${p}` : "/pnl"; };
   const rangeTxt = r.preset === "year" ? `${months[r.to].slice(0, 4)} to date` : r.preset === "last-year" ? months[r.from].slice(0, 4) : r.label;
 
-  // Operating expense shows "Other" split into the QuickBooks accounts behind it.
+  // Operating expense pulls Education and Training and Default Expense out of "Other" (OPEX_BREAKOUT).
   const section = (group: string, cost: boolean): Row[] =>
     nonZero(group === "opex" ? opexDetail(f) : groupLines(ledger, group), shown).map((r) => ({ kind: "", name: r.line, v: r.v, cost }));
   const otherInc = section("other_income", false), otherExp = section("other_expense", true);

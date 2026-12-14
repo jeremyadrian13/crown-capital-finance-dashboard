@@ -14,7 +14,7 @@ function ledger(set: Record<string, number[]>): Ledger {
   const pl: Record<string, number[]> = {}, bs: Record<string, number[]> = {};
   for (const g of DASHBOARD_GROUPS) for (const l of g.lines) (g.statement === "PL" ? pl : bs)[key(g.key, l)] = Array(N).fill(0);
   for (const [k, v] of Object.entries(set)) (k in pl ? pl : bs)[k] = v;
-  return { months, pl, bs, cf: { OperatingActivities: ramp(5_000, 9_000) }, funded: ramp(100_000, 200_000), repaid: ramp(80_000, 150_000), distributions: Array(N).fill(0), members: { [key("opex", "Other")]: ["OT1"] } };
+  return { months, pl, bs, cf: { OperatingActivities: ramp(5_000, 9_000) }, funded: ramp(100_000, 200_000), repaid: ramp(80_000, 150_000), distributions: Array(N).fill(0), members: { [key("opex", "Other")]: ["OT1", "OT2"] } };
 }
 
 const l = ledger({
@@ -43,7 +43,8 @@ const series: Acct[] = [
   a({ accountId: "R2", entity: "resources", path: "Real Estate Owned:9 Example Rd", name: "9 Example Rd", type: "Fixed Asset", subtype: "Buildings", group: "assets", line: "Other assets", v: months.map((_, i) => (i < 8 ? 180_000 : 0)) }),
   a({ accountId: "R3", path: "34 Test Blvd", name: "34 Test Blvd", type: "Fixed Asset", subtype: "Buildings", group: "assets", line: "Other assets", v: Array(N).fill(300_000) }),
   a({ accountId: "IC1", st: "PL", path: "Example Sister Co Management Fee", type: "Income", ic: true, v: ramp(2_345, 2_678) }),
-  a({ accountId: "OT1", st: "PL", path: "Training:Example Course", type: "Expense", v: ramp(1_000, 4_000) }),
+  a({ accountId: "OT1", st: "PL", name: "Education and Training", path: "Education and Training", type: "Expense", v: ramp(1_000, 4_000) }),
+  a({ accountId: "OT2", st: "PL", name: "Example Gift Expense", path: "Example Gift Expense", type: "Expense", v: ramp(100, 200) }),
   a({ accountId: "C1", entity: "resources", st: "PL", path: "REO Holding Costs:REO - 12 N Sample Ave", type: "Other Expense", v: months.map((_, i) => (i >= 3 ? 1_200 : 0)) }),
 ];
 
@@ -139,11 +140,14 @@ describe("CFO tabs render with data", () => {
     expect(bal).not.toContain("Investor notes fund");
     // Expenses: the catch-all Other is split by QuickBooks account.
     const ex = await html("expenses");
-    expect(ex).toContain("Other: Training › Example Course");
+    // Expenses splits every Other account; the P&L only breaks out Education and Training and Default Expense.
+    expect(ex).toMatch(/<div>Education and Training(<span|<\/div>)/);
+    expect(ex).toContain("Other: Example Gift Expense");
     expect(ex).toContain("Other (unassigned)");
-    expect(ex).not.toMatch(/<div>Other<span/);
-    expect(pnl).toContain("Other: Training › Example Course");
-    expect(pnl).not.toContain('<td class="i">Other</td>');
+    expect(pnl).toContain('<td class="i">Education and Training</td>');
+    expect(pnl).toContain('<td class="i">Other</td>');
+    expect(pnl).not.toContain("Default Expense");
+    expect(pnl).not.toContain("Example Gift Expense");
     const oc = await html("owner-comp");
     expect(oc).toContain("Alex Sample: ");
     expect(oc).toContain("Partner distributions from");

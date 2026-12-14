@@ -125,7 +125,7 @@ export function overviewHeadline(f: FinData): { title: string; caption: string }
   const parts = [
     `Revenue of ${m(s.rev[i])} was ${s.rev[i] >= s.rev[j] ? "up" : "down"} ${m(Math.abs(s.rev[i] - s.rev[j]))} from ${prevMon}` +
       (dk && Math.abs(dk.v[i] - dk.v[j]) >= 1 ? `, mostly ${dk.line.toLowerCase()} (${m(dk.v[i] - dk.v[j])}).` : "."),
-    `Costs ${dc >= 0 ? "rose" : "fell"} ${m(Math.abs(dc))}` + (ox && ox.v[i] - ox.v[j] >= 1 ? `; the biggest increase was ${ox.line.startsWith("Other") ? ox.line.replace(/^Other: /, "") : ox.line.toLowerCase()}.` : "."),
+    `Costs ${dc >= 0 ? "rose" : "fell"} ${m(Math.abs(dc))}` + (ox && ox.v[i] - ox.v[j] >= 1 ? `; the biggest increase was ${ox.line === "Other" ? "other operating expense" : ox.line.toLowerCase()}.` : "."),
   ];
   if (s.notesRec[i] > 0) {
     const y = s.bookAvg[i] ? (s.interest[i] / s.bookAvg[i]) * 12 : null;
@@ -206,30 +206,36 @@ export function pickRange(f: Pick<FinData, "months" | "asOf">, q: { p?: string; 
   return { preset, from, to, ix, label };
 }
 
+/** Accounts in the catch-all "Other" operating expense that get a line of their own (QuickBooks account name). */
+export const OPEX_BREAKOUT = ["Education and Training", "Default Expense"];
+
 /**
- * Operating expense lines with the catch-all "Other" replaced by the QuickBooks
- * accounts behind it ("Other: <account>"). Anything the accounts don't explain
- * (a sign flip in the map) stays as "Other (unassigned)".
+ * Operating expense lines with the OPEX_BREAKOUT accounts pulled out of "Other"
+ * onto their own lines (named for the account); everything else stays in "Other".
+ * `full` (Expenses tab) splits every Other account instead ("Other: <account>").
  */
-export function opexDetail(f: Pick<FinData, "ledger" | "entities" | "series" | "months">): { line: string; v: number[] }[] {
+export function opexDetail(f: Pick<FinData, "ledger" | "entities" | "series" | "months">, full = false): { line: string; v: number[] }[] {
   const k = key("opex", "Other");
   const lines = groupLines(f.ledger, "opex");
   const other = lines.find((l) => l.line === "Other");
   if (!other) return lines;
   const combined = f.entities.length > 1;
+  const want = new Map(OPEX_BREAKOUT.map((n) => [n.toLowerCase(), n]));
   const byName = new Map<string, number[]>();
   for (const e of f.entities) {
     const ids = new Set((combined ? e.ledgerNoIc : e.ledger).members[k] ?? []);
     for (const a of f.series) {
-      if (a.entity !== e.entity || a.st !== "PL" || !ids.has(a.accountId)) continue;
-      const name = `Other: ${a.path.replaceAll(":", " › ")}`;
+      const name = want.get(a.name.trim().toLowerCase()) ?? (full ? `Other: ${a.path.replaceAll(":", " › ")}` : null);
+      if (!name || a.entity !== e.entity || a.st !== "PL" || !ids.has(a.accountId)) continue;
       const v = byName.get(name) ?? f.months.map(() => 0);
       a.v.forEach((x, i) => (v[i] += x));
       byName.set(name, v);
     }
   }
-  const parts = [...byName].map(([line, v]) => ({ line, v }));
+  const named = OPEX_BREAKOUT.filter((n) => byName.has(n));
+  const parts = [...named, ...[...byName.keys()].filter((n) => !named.includes(n))].map((line) => ({ line, v: byName.get(line)! }));
   const rest = other.v.map((x, i) => x - parts.reduce((a, p) => a + p.v[i], 0));
-  if (rest.some((x) => Math.abs(x) >= 0.5)) parts.push({ line: "Other (unassigned)", v: rest });
-  return [...lines.filter((l) => l.line !== "Other"), ...parts];
+  // In full mode "Other" only holds what the accounts don't explain (e.g. a sign flip in the map).
+  const tail = !full ? [{ line: "Other", v: rest }] : rest.some((x) => Math.abs(x) >= 0.5) ? [{ line: "Other (unassigned)", v: rest }] : [];
+  return [...lines.filter((l) => l.line !== "Other"), ...parts, ...tail];
 }
