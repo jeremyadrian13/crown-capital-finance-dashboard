@@ -5,7 +5,7 @@ import { C, money as m } from "@/lib/charts";
 import { ENTITIES, getEntity } from "@/lib/entities";
 import { addressKey, histogram, reoProperties, type Property } from "@/lib/fin/cfo";
 import { loadFin } from "@/lib/fin/load";
-import { loadSalePrices } from "@/lib/inputs";
+import { loadSalePrices, loadUncollected } from "@/lib/inputs";
 import { monthLabel, total } from "@/lib/fin/model";
 import { axis } from "@/lib/fin/view";
 
@@ -58,8 +58,12 @@ export default async function Reo({ searchParams }: { searchParams: Promise<{ co
   const salePrices = new Map<string, number>();
   for (const x of await loadSalePrices(co)) { const k = addressKey(x.address); if (k) salePrices.set(k.join(" "), x.price); }
   const salePrice = (p: Property) => { const k = addressKey(p.name); return k ? salePrices.get(k.join(" ")) ?? null : null; };
+  const unpaid = new Map<string, { amount: number; payoff: string | null }>();
+  for (const x of await loadUncollected(co)) { const k = addressKey(x.address); if (k) unpaid.set(k.join(" "), x); }
+  const uncollected = (p: Property) => { const k = addressKey(p.name); return k ? unpaid.get(k.join(" ")) ?? null : null; };
   const coHeld = held.filter((p) => p.entity === co).sort((a, b) => a.name.localeCompare(b.name));
   const coPriced = coHeld.filter((p) => salePrice(p) !== null);
+  const anyUnpaid = coHeld.some((p) => uncollected(p));
   const improvements = (p: Property) => p.accounts.filter((a) => IMPROVEMENTS.test(a.path)).reduce((s, a) => s + a.v[end(p)], 0);
   const holdAll = (p: Property) => sumFrom(p.costs, 0, end(p)); // incl. costs paid before it came on the books
   const putIn = (p: Property) => improvements(p) + holdAll(p);
@@ -96,11 +100,11 @@ export default async function Reo({ searchParams }: { searchParams: Promise<{ co
 
       <div id="reo-active" />
       <Card title={`${coName} properties`} meta={<Seg label="Company" items={([["resources", "Crown Capital"], ["fund", "Income Fund"]] as const).map(([k, t]) => ({ href: `/reo?co=${k}#reo-active`, text: t, on: k === co }))} />}
-        source={<><code>BalanceSheet</code> {coName} REO accounts{co === "resources" ? <> + <code>ProfitAndLoss</code> REO Holding Costs by address</> : null} · anticipated sale price entered per property (Lendr later)</>}>
+        source={<><code>BalanceSheet</code> {coName} REO accounts{co === "resources" ? <> + <code>ProfitAndLoss</code> REO Holding Costs by address</> : null} · uncollected fees and sale price from Lendr, entered per property for now</>}>
         {coHeld.length ? (
           <>
             <table className="stack">
-              <thead><tr><th>Property address</th><th style={{ textAlign: "left" }}>On books since</th><th>Book value</th>{co === "resources" ? <th>Money put in</th> : null}<th>Anticipated sale price</th><th>Over book value</th></tr></thead>
+              <thead><tr><th>Property address</th><th style={{ textAlign: "left" }}>On books since</th><th>Book value</th>{co === "resources" ? <th>Money put in</th> : null}<th>Uncollected at foreclosure</th><th>Anticipated sale price</th><th>Over book value</th></tr></thead>
               <tbody>
                 {coHeld.map((p) => (
                   <tr key={`${co}-${p.name}`}>
@@ -108,14 +112,15 @@ export default async function Reo({ searchParams }: { searchParams: Promise<{ co
                     <td style={{ textAlign: "left" }}>{since(p)}</td>
                     <td>{n0(basisNow(p))}</td>
                     {co === "resources" ? <td title={`Capital improvements ${n0(improvements(p))} + holding costs ${n0(holdAll(p))}`}>{putIn(p) ? n0(putIn(p)) : dash}</td> : null}
+                    <td title={uncollected(p)?.payoff ? `Lendr payoff date ${uncollected(p)!.payoff}` : undefined}>{uncollected(p) ? n0(uncollected(p)!.amount) : dash}</td>
                     <td>{salePrice(p) === null ? dash : n0(salePrice(p)!)}</td>
                     <td>{salePrice(p) === null ? dash : n0(salePrice(p)! - basisNow(p))}</td>
                   </tr>
                 ))}
-                <tr className="t"><td>Total</td><td /><td>{n0(sumOf(coHeld, basisNow))}</td>{co === "resources" ? <td>{n0(sumOf(coHeld, putIn))}</td> : null}<td>{coPriced.length ? n0(sumOf(coPriced, (p) => salePrice(p)!)) : dash}</td><td>{coPriced.length ? n0(sumOf(coPriced, (p) => salePrice(p)! - basisNow(p))) : dash}</td></tr>
+                <tr className="t"><td>Total</td><td /><td>{n0(sumOf(coHeld, basisNow))}</td>{co === "resources" ? <td>{n0(sumOf(coHeld, putIn))}</td> : null}<td>{anyUnpaid ? n0(sumOf(coHeld, (p) => uncollected(p)?.amount ?? 0)) : dash}</td><td>{coPriced.length ? n0(sumOf(coPriced, (p) => salePrice(p)!)) : dash}</td><td>{coPriced.length ? n0(sumOf(coPriced, (p) => salePrice(p)! - basisNow(p))) : dash}</td></tr>
               </tbody>
             </table>
-            <p className="note" style={{ marginTop: 10 }}>Active properties only: those {coName}&apos;s books still carry at {monthLabel(months[asOf])}. Book value is the cost basis on the balance sheet{co === "resources" ? ", capital improvements included" : ""}.{co === "resources" ? ` Money put in is REO Capital Improvements (balance-sheet sub-accounts) plus every REO Holding Cost matched by address since ${monthLabel(months[0])}, including any paid before the property came on the books; hover a figure for the split.` : ""} The anticipated sale price is entered per property for now and will move to a Lendr field{coPriced.length < coHeld.length ? "; “—” means no price yet" : ""}. Over book value is the sale price less book value, before selling costs; totals cover priced properties only.</p>
+            <p className="note" style={{ marginTop: 10 }}>Active properties only: those {coName}&apos;s books still carry at {monthLabel(months[asOf])}. Book value is the cost basis on the balance sheet{co === "resources" ? ", capital improvements included" : ""}.{co === "resources" ? ` Money put in is REO Capital Improvements (balance-sheet sub-accounts) plus every REO Holding Cost matched by address since ${monthLabel(months[0])}, including any paid before the property came on the books; hover a figure for the split.` : ""} Uncollected at foreclosure is what the borrower still owed in Lendr on the payoff date beyond principal: unpaid payments and charges (interest, extension, late, NSF and legal fees); hover for the payoff date.{" "}The anticipated sale price is entered per property for now and will move to a Lendr field{coPriced.length < coHeld.length ? "; “—” means no price yet" : ""}. Over book value is the sale price less book value, before selling costs; totals cover priced properties only.</p>
           </>
         ) : <p className="muted empty">{coName}&apos;s books carry no REO right now.</p>}
       </Card>
