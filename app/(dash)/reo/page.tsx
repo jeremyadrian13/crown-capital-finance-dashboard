@@ -3,7 +3,7 @@ import { NoData } from "@/components/NoData";
 import { Card, Kpi, Legend, n0, PageHeader } from "@/components/ui";
 import { C, money as m } from "@/lib/charts";
 import { ENTITIES, getEntity } from "@/lib/entities";
-import { histogram, reoProperties, type Property } from "@/lib/fin/cfo";
+import { addressKey, histogram, reoProperties, type Property } from "@/lib/fin/cfo";
 import { loadFin } from "@/lib/fin/load";
 import { monthLabel, total } from "@/lib/fin/model";
 import { axis } from "@/lib/fin/view";
@@ -47,6 +47,11 @@ export default async function Reo() {
   const since = (p: Property) => (p.sincePlus ? `before ${monthLabel(months[0])}` : monthLabel(months[p.acquired]));
   const fromLoan = (p: Property) => p.fromLoan ? `${p.fromLoan.lenders.map((e) => getEntity(e).short.replace(/ (LLC|LP)$/, "")).join(" → ")} loan, ${p.fromLoan.sincePlus ? `before ${monthLabel(months[0])}` : monthLabel(months[p.fromLoan.first])} – ${monthLabel(months[p.fromLoan.last])}` : null;
   const perCo = ents.map((e) => `${held.filter((p) => p.entity === e.key).length} at ${e.short}`).join(", ");
+  // Anticipated sale prices will come from a Lendr field (not connected yet): keyed by address.
+  const salePrices = new Map<string, number>();
+  const salePrice = (p: Property) => { const k = addressKey(p.name); return k ? salePrices.get(k.join(" ")) ?? null : null; };
+  const fundHeld = held.filter((p) => p.entity === "fund").sort((a, b) => a.name.localeCompare(b.name));
+  const fundPriced = fundHeld.filter((p) => salePrice(p) !== null);
   const top = [...held].sort((a, b) => ttmCost(b) - ttmCost(a)).filter((p) => ttmCost(p) > 0).slice(0, 8);
 
   return (
@@ -75,6 +80,26 @@ export default async function Reo() {
           <Legend items={[...ents.map((e, k) => [e.short, C[k]] as [string, string]), ...(unassigned.some((x) => x) ? [["Not tied to a property", "var(--line)"] as [string, string]] : [])]} />
         </Card>
       </div>
+
+      {fundHeld.length ? (
+        <Card title="Income Fund properties" meta={`${fundHeld.length} held now`} source={<><code>BalanceSheet</code> Income Fund REO accounts · anticipated sale price from Lendr</>}>
+          <table className="stack">
+            <thead><tr><th>Property address</th><th style={{ textAlign: "left" }}>On books since</th><th>Book value</th><th>Anticipated sale price</th></tr></thead>
+            <tbody>
+              {fundHeld.map((p) => (
+                <tr key={`fund-${p.name}`}>
+                  <td>{p.name}</td>
+                  <td style={{ textAlign: "left" }}>{since(p)}</td>
+                  <td>{n0(basisNow(p))}</td>
+                  <td>{salePrice(p) === null ? <span className="muted">—</span> : n0(salePrice(p)!)}</td>
+                </tr>
+              ))}
+              <tr className="t"><td>Total</td><td /><td>{n0(fundHeld.reduce((a, p) => a + basisNow(p), 0))}</td><td>{fundPriced.length ? n0(fundPriced.reduce((a, p) => a + salePrice(p)!, 0)) : <span className="muted">—</span>}</td></tr>
+            </tbody>
+          </table>
+          <p className="note" style={{ marginTop: 10 }}>Active properties only: those the Income Fund&apos;s books still carry at {monthLabel(months[asOf])}. Book value is the cost basis on the balance sheet. The anticipated sale price will come from a Lendr field{fundPriced.length < fundHeld.length ? "; it shows “—” until that field is filled in for the property" : ""}.</p>
+        </Card>
+      ) : null}
 
       <div className="grid g2">
         <Card title="Properties" meta={`${held.length} held${moved.length ? ` · ${moved.length} moved` : ""}${sold.length ? ` · ${sold.length} sold` : ""}`} source={<><code>BalanceSheet</code> REO accounts + <code>ProfitAndLoss</code> costs matched by address</>}>
