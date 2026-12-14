@@ -68,6 +68,10 @@ export default async function Reo({ searchParams }: { searchParams: Promise<{ co
   const improvements = (p: Property) => p.accounts.filter((a) => IMPROVEMENTS.test(a.path)).reduce((s, a) => s + a.v[end(p)], 0);
   const holdAll = (p: Property) => sumFrom(p.costs, 0, end(p)); // incl. costs paid before it came on the books
   const putIn = (p: Property) => improvements(p) + holdAll(p);
+  // Book value on this card is the purchase amount only; improvements count as money put in.
+  const bookValue = (p: Property) => basisNow(p) - improvements(p);
+  // Always for Crown Capital; for the Fund only once it has improvements or holding costs to show.
+  const showPutIn = co === "resources" || coHeld.some((p) => putIn(p));
   const sumOf = (xs: Property[], v: (p: Property) => number) => xs.reduce((a, p) => a + v(p), 0);
   const dash = <span className="muted">—</span>;
   const top = [...held].sort((a, b) => ttmCost(b) - ttmCost(a)).filter((p) => ttmCost(p) > 0).slice(0, 8);
@@ -105,23 +109,23 @@ export default async function Reo({ searchParams }: { searchParams: Promise<{ co
         {coHeld.length ? (
           <>
             <table className="stack">
-              <thead><tr><th>Property address</th><th style={{ textAlign: "left" }}>On books since</th><th>Book value</th>{co === "resources" ? <th>Money put in</th> : null}<th>Uncollected at foreclosure</th><th>Anticipated sale price</th><th>Over book value</th></tr></thead>
+              <thead><tr><th>Property address</th><th style={{ textAlign: "left" }}>On books since</th><th>Book value</th>{showPutIn ? <th>Money put in</th> : null}<th>Uncollected at foreclosure</th><th>Anticipated sale price</th><th>Over book value</th></tr></thead>
               <tbody>
                 {coHeld.map((p) => (
                   <tr key={`${co}-${p.name}`}>
                     <td>{p.name}</td>
                     <td style={{ textAlign: "left" }}>{since(p)}</td>
-                    <td>{n0(basisNow(p))}</td>
-                    {co === "resources" ? <td title={`Capital improvements ${n0(improvements(p))} + holding costs ${n0(holdAll(p))}`}>{putIn(p) ? n0(putIn(p)) : dash}</td> : null}
+                    <td>{n0(bookValue(p))}</td>
+                    {showPutIn ? <td title={`Capital improvements ${n0(improvements(p))} + holding costs ${n0(holdAll(p))}`}>{putIn(p) ? n0(putIn(p)) : dash}</td> : null}
                     <td title={uncollected(p)?.payoff ? `Lendr payoff date ${uncollected(p)!.payoff}` : undefined}>{uncollected(p) ? n0(uncollected(p)!.amount) : dash}</td>
                     <td>{saleEntry(p)?.note ? <span className="muted">{saleEntry(p)!.note}{salePrice(p) === null ? "" : " · "}</span> : null}{salePrice(p) === null ? (saleEntry(p)?.note ? null : dash) : n0(salePrice(p)!)}</td>
-                    <td>{salePrice(p) === null ? dash : n0(salePrice(p)! - basisNow(p))}</td>
+                    <td>{salePrice(p) === null ? dash : n0(salePrice(p)! - bookValue(p))}</td>
                   </tr>
                 ))}
-                <tr className="t"><td>Total</td><td /><td>{n0(sumOf(coHeld, basisNow))}</td>{co === "resources" ? <td>{n0(sumOf(coHeld, putIn))}</td> : null}<td>{anyUnpaid ? n0(sumOf(coHeld, (p) => uncollected(p)?.amount ?? 0)) : dash}</td><td>{coPriced.length ? n0(sumOf(coPriced, (p) => salePrice(p)!)) : dash}</td><td>{coPriced.length ? n0(sumOf(coPriced, (p) => salePrice(p)! - basisNow(p))) : dash}</td></tr>
+                <tr className="t"><td>Total</td><td /><td>{n0(sumOf(coHeld, bookValue))}</td>{showPutIn ? <td>{n0(sumOf(coHeld, putIn))}</td> : null}<td>{anyUnpaid ? n0(sumOf(coHeld, (p) => uncollected(p)?.amount ?? 0)) : dash}</td><td>{coPriced.length ? n0(sumOf(coPriced, (p) => salePrice(p)!)) : dash}</td><td>{coPriced.length ? n0(sumOf(coPriced, (p) => salePrice(p)! - bookValue(p))) : dash}</td></tr>
               </tbody>
             </table>
-            <p className="note" style={{ marginTop: 10 }}>Active properties only: those {coName}&apos;s books still carry at {monthLabel(months[asOf])}. Book value is the cost basis on the balance sheet{co === "resources" ? ", capital improvements included" : ""}.{co === "resources" ? ` Money put in is REO Capital Improvements (balance-sheet sub-accounts) plus every REO Holding Cost matched by address since ${monthLabel(months[0])}, including any paid before the property came on the books; hover a figure for the split.` : ""} Uncollected at foreclosure is what the borrower still owed in Lendr on the payoff date beyond principal: unpaid payments and charges (interest, extension, late, NSF and legal fees); hover for the payoff date.{" "}The anticipated sale price is entered per property for now and will move to a Lendr field{coPriced.length < coHeld.length ? "; “—” means no price yet" : ""}. Over book value is the sale price less book value, before selling costs; totals cover priced properties only.</p>
+            <p className="note" style={{ marginTop: 10 }}>Active properties only: those {coName}&apos;s books still carry at {monthLabel(months[asOf])}. Book value is the amount the property came on the books at (its REO account, before capital improvements).{showPutIn ? ` Money put in is REO Capital Improvements (balance-sheet sub-accounts) plus every REO Holding Cost matched by address since ${monthLabel(months[0])}, including any paid before the property came on the books; hover a figure for the split.` : ""} Uncollected at foreclosure is what the borrower still owed in Lendr on the payoff date beyond principal: unpaid payments and charges (interest, extension, late, NSF and legal fees); hover for the payoff date.{" "}The anticipated sale price is entered per property for now and will move to a Lendr field{coPriced.length < coHeld.length ? "; “—” means no price yet" : ""}. Over book value is the sale price less book value, before improvements, holding costs and selling costs; totals cover priced properties only.</p>
           </>
         ) : <p className="muted empty">{coName}&apos;s books carry no REO right now.</p>}
       </Card>

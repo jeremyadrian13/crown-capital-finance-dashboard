@@ -111,6 +111,7 @@ describe("CFO tabs render with data", () => {
     expect(co).toContain("Crown Capital properties");
     expect(co).toContain("Money put in");
     expect(co).toContain("Rented until the lease ends");
+    const row = co.slice(co.indexOf("Crown Capital properties")).match(/12 N Sample Ave<\/td>.*?<\/tr>/)?.[0] ?? ""; expect(row).toContain('<td>250,000</td><td title="Capital improvements 20,000 + holding costs 12,000">32,000</td>'); // 270,000 basis: 250,000 purchase + 20,000 improvements
     expect(co).toContain("12 N Sample Ave");
     expect(co).not.toContain("<h2>Income Fund properties</h2>");
     expect(await html("reo")).toContain("12 N Sample Ave");
